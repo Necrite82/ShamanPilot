@@ -246,6 +246,7 @@ SP.Translations.deDE = {
     ["Show the totem radar"] = "Totem-Radar anzeigen",
     ["While a totem stands: your totems with their range, and your group as dots."] = "Solange ein Totem steht: deine Totems mit Reichweite und deine Gruppe als Punkte.",
     ["Look at the radar"] = "Radar ansehen",
+    ["Shows it for twelve seconds. You can drag it to where you want it meanwhile."] = "Zeigt ihn zwölf Sekunden lang. Solange kannst du ihn an die Stelle ziehen, wo du ihn haben willst.",
     ["Shows it for a few seconds. Drag it to where you want it while the bars are unlocked."] = "Zeigt es ein paar Sekunden lang. Bei entsperrten Leisten kannst du es verschieben.",
     ["Size of the radar"] = "Größe des Radars",
     ["Count your group on the totem buttons"] = "Gruppe auf den Totem-Knöpfen zählen",

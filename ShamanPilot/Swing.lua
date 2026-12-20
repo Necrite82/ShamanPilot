@@ -11,14 +11,30 @@ local mainHand = Enum and Enum.PlayerSwingType and Enum.PlayerSwingType.MainHand
 local BAR, FAR, FITS = { .62, .47, .24 }, { .75, .18, .14 }, { .25, .55, .85, .45 }
 local STORMSTRIKE = 17364
 local SHOCKS = { "Earth Shock", "Flame Shock", "Frost Shock" }
-local frame, swing, previewUntil, lastShock
+local frame, swing, previewUntil, lastShock, speed, hidden
+local heard = 0
 
+-- The client may hide the numbers of a swing in a fight. Then the speed of the
+-- weapon does, the last one that could be read.
 function SP.RecordSwing(duration, kind)
-    duration, kind = Number(duration), Number(kind)
-    if kind == nil then swing = nil return end
-    if kind ~= mainHand then return end
+    heard = heard + 1
+    local hand, length = Number(kind), Number(duration)
+    hidden = hand == nil or length == nil
+    if hand and hand ~= mainHand then return end
+    speed = Number((Call(UnitAttackSpeed, "player"))) or speed
+    length = length or speed
+    if not length or length <= 0 then swing = nil return end
+    speed = speed or length
     local now = SP.Now()
-    swing = duration and duration > 0 and { start = now, length = duration, ends = now + duration } or nil
+    swing = { start = now, length = length, ends = now + length }
+end
+
+-- /shamanpilot debug
+function SP.SwingDebug()
+    speed = Number((Call(UnitAttackSpeed, "player"))) or speed
+    SP.Print(string.format("swing: on %s, blows %d, values hidden %s, speed %s, shown %s, strata %s, at %s/%s", tostring(SP.db.swing), heard,
+        tostring(hidden), tostring(speed), tostring(frame and frame:IsShown()), tostring(frame and frame:GetFrameStrata()),
+        tostring(frame and math.floor(frame:GetLeft() or 0)), tostring(frame and math.floor(frame:GetBottom() or 0))))
 end
 
 function SP.ResetSwing()
@@ -168,7 +184,7 @@ end
 function SP.RefreshSwing()
     if not frame then return end
     local now = SP.Now()
-    if previewUntil and now >= previewUntil then previewUntil = nil end
+    if previewUntil and now >= previewUntil then previewUntil = nil SP.SwingMouse() end
     if not SP.db.swing then frame:Hide() return end
     local left, length = SP.SwingTiming()
     if left and (SP.InCombat() or hasTarget()) then
@@ -190,21 +206,29 @@ function SP.PreviewSwing()
     if not frame then return end
     if not SP.db.swing then SP.Print(L("Switch it on first.")) return end
     previewUntil = SP.Now() + 12
+    SP.SwingMouse()
     SP.RefreshSwing()
+end
+
+-- Locked, clicks go through to the world. While you look at it, it lies on top
+-- of everything and can be dragged.
+function SP.SwingMouse()
+    frame:EnableMouse(previewUntil ~= nil or not SP.db.lockBar)
+    frame:SetFrameStrata(previewUntil and "DIALOG" or "MEDIUM")
 end
 
 function SP.PlaceSwing()
     if not frame then return end
     frame:SetScale(SP.db.swingScale or 1)
-    -- locked, clicks go through to the world
-    frame:EnableMouse(not SP.db.lockBar)
+    SP.SwingMouse()
     frame:ClearAllPoints()
     local spot = SP.db.swingPosition
     if type(spot) == "table" and type(spot[1]) == "string" then
         frame:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
     else
-        -- just below the totem bar, whatever the height of the screen
-        frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 162)
+        -- Right above the totem bar, wherever that is: a fixed place at the
+        -- bottom lies behind the action bars of many interfaces.
+        frame:SetPoint("BOTTOM", ShamanPilotTotemBar or UIParent, ShamanPilotTotemBar and "TOP" or "BOTTOM", 0, ShamanPilotTotemBar and 6 or 260)
     end
 end
 
@@ -217,7 +241,7 @@ function SP.CreateSwing()
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self) if not SP.db.lockBar then self:StartMoving() end end)
+    frame:SetScript("OnDragStart", function(self) if previewUntil or not SP.db.lockBar then self:StartMoving() end end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local point, _, relative, x, y = self:GetPoint()

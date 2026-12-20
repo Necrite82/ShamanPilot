@@ -64,6 +64,7 @@ local function slash(message)
     elseif message == "debug" then
         SP.TotemDebug()
         SP.ScanDebug()
+        part("SwingDebug")
     elseif message == "help" then
         SP.Print(L("Commands: /shamanpilot (window), /shamanpilot bar, /shamanpilot lock, /shamanpilot settings"))
     else

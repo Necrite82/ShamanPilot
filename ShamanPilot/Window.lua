@@ -786,7 +786,7 @@ local function extraSettings()
     settingToggle("swing", "Show the swing timer", "Fills up until your next blow. Red: your target is too far away.")
     settingToggle("swingBolt", "Mark the time for a Lightning Bolt", "Blue part: a Lightning Bolt started now is done before the next blow.")
     settingToggle("swingSpells", "Show shock and Stormstrike next to it", "Icons: your shock and Stormstrike. They light up when they are ready.")
-    row(L("Look at the swing timer"), L("Shows it for a few seconds. Drag it to where you want it while the bars are unlocked."), {
+    row(L("Look at the swing timer"), L("Shows it for twelve seconds. You can drag it to where you want it meanwhile."), {
         button = L("Show"), action = function() SP.PreviewSwing() end,
     })
     row(L("Size of the swing timer"), fmt("%d %%", math.floor((SP.db.swingScale or 1) * 100 + .5)), {

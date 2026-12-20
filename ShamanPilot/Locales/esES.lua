@@ -333,6 +333,7 @@ SP.Translations[locale] = {
     ["Show the totem radar"] = "Mostrar el radar de tótems",
     ["While a totem stands: your totems with their range, and your group as dots."] = "Mientras haya un tótem en pie: tus tótems con su alcance y tu grupo como puntos.",
     ["Look at the radar"] = "Ver el radar",
+    ["Shows it for twelve seconds. You can drag it to where you want it meanwhile."] = "Lo muestra doce segundos. Mientras tanto puedes arrastrarlo a donde quieras.",
     ["Shows it for a few seconds. Drag it to where you want it while the bars are unlocked."] = "Lo muestra unos segundos. Con las barras desbloqueadas puedes moverlo.",
     ["Size of the radar"] = "Tamaño del radar",
     ["Count your group on the totem buttons"] = "Contar el grupo en los botones de tótem",

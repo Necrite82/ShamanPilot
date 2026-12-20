@@ -1079,6 +1079,36 @@ do
     SP.RefreshSwing()
     check(not ShamanPilotSwing.shown, "switched off")
     SP.db.swing = true
+    local oldSecret, oldSpeed = issecretvalue, UnitAttackSpeed
+    issecretvalue = function(value) return value == "secret" end
+    UnitAttackSpeed = function() return 3.2 end
+    SP.ResetSwing()
+    core.scripts.OnEvent(core, "PLAYER_SWING", "secret", "secret")
+    UnitAttackSpeed = function() return "secret" end
+    check(select(2, SP.SwingTiming()) == 3.2, "hidden numbers: the speed of the weapon")
+    clock = clock + 3
+    core.scripts.OnEvent(core, "PLAYER_SWING", "secret", "secret")
+    check(select(2, SP.SwingTiming()) == 3.2, "and the last one known when that is hidden too")
+    issecretvalue, UnitAttackSpeed = oldSecret, oldSpeed
+    SP.SwingDebug()
+    SP.ResetSwing()
+    SP.db.swingPosition = nil
+    local anchor
+    ShamanPilotSwing.SetPoint = function(_, _, to) anchor = to end
+    SP.PlaceSwing()
+    ShamanPilotSwing.SetPoint = nil
+    check(anchor == ShamanPilotTotemBar, "sits on the totem bar, not behind the action bars")
+    SP.db.lockBar = true
+    local mouse
+    ShamanPilotSwing.EnableMouse = function(_, on) mouse = on end
+    SP.PreviewSwing()
+    check(mouse == true, "can be dragged while you look at it")
+    clock = clock + 13
+    SP.RefreshSwing()
+    check(mouse == false, "and lets clicks through afterwards")
+    ShamanPilotSwing.EnableMouse = nil
+    SP.db.lockBar = false
+    SP.db.swing = true
     core.scripts.OnEvent(core, "PLAYER_LEAVE_COMBAT")
     SP.PreviewSwing()
     check(ShamanPilotSwing.shown, "preview")
