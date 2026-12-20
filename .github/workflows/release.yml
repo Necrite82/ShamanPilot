@@ -32,7 +32,7 @@ jobs:
             "lua$version" tests/run.lua
           done
       - name: Verify install archive
-        run: python3 tools/build.py --check
+        run: python3 tools/build.py && python3 tools/build.py --check
       - name: Check release version
         run: |
           VERSION=$(sed -n 's/^## Version: *//p' ShamanPilot/ShamanPilot.toc | tr -d '\r')
