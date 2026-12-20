@@ -34,6 +34,7 @@ Compact.lua
 WeaponBar.lua
 Radar.lua
 Balance.lua
+Swing.lua
 Gear.lua
 MapView.lua
 Window.lua

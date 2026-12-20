@@ -128,6 +128,17 @@ function SP.ScanDebug()
         tostring(Call(UnitCanAttack, "player", "target")), data and data[1] or "none", tostring(SP.db.enemyScan)))
 end
 
+function SP.PlaceScan()
+    if not hint then return end
+    hint:ClearAllPoints()
+    local spot = SP.db.scanPosition
+    if type(spot) == "table" and type(spot[1]) == "string" then
+        hint:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
+    else
+        hint:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260)
+    end
+end
+
 function SP.CreateScanHint()
     hint = CreateFrame("Frame", "ShamanPilotScan", UIParent, "BackdropTemplate")
     hint:SetSize(250, 60)
@@ -138,12 +149,7 @@ function SP.CreateScanHint()
     hint:SetMovable(true)
     hint:EnableMouse(true)
     hint:RegisterForDrag("LeftButton")
-    local spot = SP.db.scanPosition
-    if type(spot) == "table" and type(spot[1]) == "string" then
-        hint:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
-    else
-        hint:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260)
-    end
+    SP.PlaceScan()
     hint:SetScript("OnDragStart", function(self) if not SP.db.lockBar then self:StartMoving() end end)
     hint:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
@@ -175,6 +181,12 @@ function SP.CreateScanHint()
     hint.apply:SetSize(88, 20)
     hint.apply:SetPoint("TOPRIGHT", -6, -6)
     hint.apply:SetText(L("Use as set"))
+    local words = hint.apply:GetFontString()
+    local wide = words and SP.Number(SP.Call(words.GetStringWidth, words))
+    if wide then
+        hint.apply:SetWidth(math.max(88, math.floor(wide + 18)))
+        hint.title:SetPoint("RIGHT", -(hint.apply:GetWidth() or 88) - 8, 0)
+    end
     hint.apply:SetScript("OnClick", function() SP.ApplyEnemySet(hint.npc, hint.name) end)
     hint:Hide()
 end

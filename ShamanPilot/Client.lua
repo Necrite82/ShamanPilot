@@ -88,19 +88,43 @@ end
 function SP.ShiftDrag(button, frame, key)
     button:SetAttribute("shift-type1", "pilot")
     button:SetAttribute("shift-type2", "pilot")
-    button:RegisterForDrag("LeftButton")
-    button:SetScript("OnDragStart", function()
-        if SP.db.lockBar or SP.InCombat() or not IsShiftKeyDown() then return end
+    SP.DragBar(button, frame, key, true)
+end
+
+-- Bars with secure buttons must not be moved in combat. One that is being dragged when the fight starts is let go in
+-- the last moment before the lockdown.
+local moving
+
+local function letGo()
+    local drag = moving
+    if not drag then return end
+    moving = nil
+    drag.frame.moving = nil
+    drag.frame:StopMovingOrSizing()
+    local point, _, relative, x, y = drag.frame:GetPoint()
+    SP.db[drag.key] = { point, relative, x, y }
+    -- the fold-outs may have to open to the other side now
+    if SP.UpdateCompactActions then SP.UpdateCompactActions() end
+    if SP.UpdateWeaponActions then SP.UpdateWeaponActions() end
+end
+SP.StopDrag = letGo
+
+function SP.DragBar(handle, frame, key, shift)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function()
+        if SP.db.lockBar or SP.InCombat() or shift and not IsShiftKeyDown() then return end
         frame:StartMoving()
         frame.moving = true
+        moving = { frame = frame, key = key }
     end)
-    button:SetScript("OnDragStop", function()
-        if not frame.moving then return end
-        frame.moving = nil
-        frame:StopMovingOrSizing()
-        local point, _, relative, x, y = frame:GetPoint()
-        SP.db[key] = { point, relative, x, y }
-    end)
+    handle:SetScript("OnDragStop", letGo)
+end
+
+-- Offsets count in the size of the frame: at a new size the saved place needs other numbers.
+function SP.KeepSpot(key, old, new)
+    local spot = SP.db[key]
+    if type(spot) ~= "table" or not SP.Number(spot[3]) or not SP.Number(spot[4]) or not new or new <= 0 then return end
+    SP.db[key] = { spot[1], spot[2], spot[3] * old / new, spot[4] * old / new }
 end
 
 -- However small a bar is scaled, its drag strip and its resize corner keep
@@ -125,12 +149,31 @@ function SP.Vertical()
     return SP.db.barOrientation == "vertical"
 end
 
-function SP.FoldDirection()
+function SP.FoldDirection(frame, length)
     local wanted = SP.db.flyoutDirection
     if SP.Vertical() then
-        return wanted == "left" and "left" or "right"
+        wanted = wanted == "left" and "left" or "right"
+    else
+        wanted = wanted == "down" and "down" or "up"
     end
-    return wanted == "down" and "down" or "up"
+    if not frame then return wanted end
+    -- no room on that side of the screen: to the other one
+    local scale = SP.Number(SP.Call(frame.GetScale, frame)) or 1
+    local left, right = SP.Number(SP.Call(frame.GetLeft, frame)), SP.Number(SP.Call(frame.GetRight, frame))
+    local top, bottom = SP.Number(SP.Call(frame.GetTop, frame)), SP.Number(SP.Call(frame.GetBottom, frame))
+    local width, height = SP.Number(SP.Call(UIParent.GetWidth, UIParent)), SP.Number(SP.Call(UIParent.GetHeight, UIParent))
+    if not (left and right and top and bottom and width and height) then return wanted end
+    local room = { up = height / scale - top, down = bottom, left = left, right = width / scale - right }
+    local other = { up = "down", down = "up", left = "right", right = "left" }
+    if room[wanted] < (length or 0) and room[other[wanted]] > room[wanted] then return other[wanted] end
+    return wanted
+end
+
+-- The tooltip of a bar button opens away from the fold-out, so it never lies over the buttons to choose from.
+function SP.BarTooltip(owner, direction, inside)
+    local place = { up = "ANCHOR_BOTTOM", down = "ANCHOR_TOP", right = "ANCHOR_LEFT", left = "ANCHOR_RIGHT" }
+    if inside then place = { up = "ANCHOR_RIGHT", down = "ANCHOR_RIGHT", right = "ANCHOR_TOP", left = "ANCHOR_TOP" } end
+    SP.TooltipAt(owner, place[direction] or "ANCHOR_TOP")
 end
 
 -- Place a bar's buttons below its drag strip. Each item is a list of frames
@@ -166,8 +209,8 @@ end
 
 -- Open a fold-out next to its button. pad is the gap the fold-out spans to
 -- reach its button, so the mouse can cross it.
-function SP.ArrangeFold(fold, anchor, list, used, size, step, pad)
-    local direction = SP.FoldDirection()
+function SP.ArrangeFold(fold, anchor, list, used, size, step, pad, direction)
+    direction = direction or SP.FoldDirection()
     local length = math.max(1, used * step + pad)
     fold:ClearAllPoints()
     if direction == "up" then

@@ -17,9 +17,10 @@ Kostenloses Schamanen-Addon für **World of Warcraft: Forever** (Interface 16001
 - **Ton und Aufblinken** bei zerstörtem Totem, außer Reichweite und auslaufender Waffenverzauberung.
 - **Automatische Sets:** je ein Set für Dungeons und Schlachtzüge.
 - **Große Warnungen:** Totem zerstört oder läuft aus, Schild oder Waffenzauber fehlt, Reagenzien werden knapp. Platz und Größe bestimmst du.
+- **Schwungtimer:** Balken bis zum nächsten Schlag, rot bei zu viel Abstand, mit Markierung, wann noch ein Blitzschlag dazwischenpasst.
 - **Radar:** Reichweite deiner Totems und deine Gruppe um dich herum. Nur in der offenen Welt, in Dungeons, Schlachtzügen und auf Schlachtfeldern gibt WoW Addons keine Positionen.
 - **Totem-Bilanz:** was deine Totems im letzten Kampf an Schaden und Heilung gebracht haben und was der Rückruf an Mana gespart hat.
-- **Ausrüstung:** die besten Items für Stufe 60, vor Raids und mit Raids, für jeden Talentbaum aus simulierten Kämpfen, samt Herkunft.
+- **Ausrüstung:** die besten Items für Stufe 60, vor Raids und mit Raids, für jeden Talentbaum aus simulierten Kämpfen, samt Herkunft. [Alle Listen als Seiten](https://github.com/Necrite82/GearPilot/blob/main/docs/bis/README.md).
 - **Dual-Spec:** Jede Talentgruppe behält ihr eigenes Set.
 - **Händler-Erinnerung:** Werden Ankh, Fischöl oder Fischschuppen knapp, erinnert dich ShamanPilot bei einem Händler, der sie verkauft.
 - **Skillbar:** zeigt bei freien Talentpunkten das nächste empfohlene Talent. Der Reiter „Talente“ hat Builds für Leveln, Dungeons und Schlachtzug aus Forever-Guides. Alles nur Empfehlungen, gelernt wird in Blizzards Talentfenster.

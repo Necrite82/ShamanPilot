@@ -128,7 +128,7 @@ function GetTotemInfo(slot)
 end
 function SetMultiCastSpell(action, id) multicast = multicast or {} multicast[action] = id end
 function GetNumTrainerServices() return #trainer end
-function GetTrainerServiceInfo(i) return trainer[i][1], trainer[i][2] end
+function GetTrainerServiceInfo(i) return trainer[i][1], "available", nil, 1, trainer[i][2] end -- as in Blizzard_TrainerUI
 function GetTrainerServiceCost(i) return trainer[i][3] end
 for i = 1, 4 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = ({ 2, 1, 3, 4 })[i] end
 MultiCastActionBarFrame = CreateFrame("Frame", nil, UIParent)
@@ -524,8 +524,8 @@ totems[1] = nil
 -- key bindings follow the active set
 SP.db.activeSet = "group"
 SP.SettingsChanged()
-check(ShamanPilotKey2:GetAttribute("type") == "click" and ShamanPilotKey2:GetAttribute("clickbutton") == ShamanPilotSlot2Set2, "earth key clicks the group set button")
-check(BINDING_NAME_CLICK == nil and _G["BINDING_NAME_CLICK ShamanPilotKey2:LeftButton"] == "Erdtotem legen", "binding name translated")
+check(ShamanPilotKey2:GetAttribute("type") == "spell" and ShamanPilotKey2:GetAttribute("spell") == ShamanPilotSlot2Set2:GetAttribute("spell"), "earth key casts the totem of the group set")
+check(BINDING_NAME_CLICK == nil and _G["BINDING_NAME_CLICK ShamanPilotKey2:Keys"] == "Erdtotem legen", "binding name translated")
 
 -- warnings make a sound, once
 local before = sounds
@@ -674,7 +674,7 @@ check(ShamanPilotTotem2.standing and ShamanPilotTotem2.name.text:find("Set"), "l
 SP.db.activeSet = "free"
 core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2484)
 SP.SettingsChanged()
-check(SP.ChosenTotem(2).name == "Earthbind Totem" and ShamanPilotKey2:GetAttribute("clickbutton"):GetAttribute("spell") == 2484, "no set casts the last dropped earth totem")
+check(SP.ChosenTotem(2).name == "Earthbind Totem" and ShamanPilotKey2:GetAttribute("spell") == 2484, "no set casts the last dropped earth totem")
 GetTotemInfo = realInfo
 totems[2] = nil
 SP.db.activeSet = "solo"
@@ -1009,8 +1009,117 @@ SP.RenderWindow()
 SP.OpenWindow("totems")
 check(not ShamanPilotGearSheet.shown, "sheet only on its page")
 
+-- swing timer: the client reports the blow, the bar counts to the next one
+do
+    local realTime, realTarget, realAttack, realInfo = GetTime, UnitExists, UnitCanAttack, C_Spell.GetSpellInfo
+    local clock, reach = 500, true
+    GetTime = function() return clock end
+    UnitExists = function(unit) return unit == "target" end
+    UnitCanAttack = function() return true end
+    C_SwingTimer = { IsTargetWithinSwingRange = function() return reach end }
+    C_Spell.GetSpellInfo = function() return { castTime = 2000 } end
+    local bolt = SP.BestSpell
+    SP.BestSpell = function(name) return name == "Lightning Bolt" and 403 or bolt(name) end
+    SP.RefreshSwing()
+    check(not ShamanPilotSwing.shown, "no bar before the first blow")
+    core.scripts.OnEvent(core, "PLAYER_SWING", 3.5, 0)
+    clock = 501
+    SP.RefreshSwing()
+    local left, length = SP.SwingTiming()
+    check(ShamanPilotSwing.shown and left == 2.5 and length == 3.5, "a second into the swing")
+    check(ShamanPilotSwing.time.text == "2,5 s" and ShamanPilotSwing.label.text == "Nächster Schlag", "time left, got " .. tostring(ShamanPilotSwing.time.text))
+    check(ShamanPilotSwing.mark.shown and math.abs(ShamanPilotSwing.zone.width - 200 * 1.5 / 3.5) < .01, "a bolt fits in the first 1.5 s")
+    -- shock and Stormstrike beside the bar
+    local realKnows, realCooldown, realObject, cooling = SP.Knows, C_Spell.GetSpellCooldown, C_Spell.GetSpellCooldownDuration, {}
+    SP.Knows = function(id) return id == 17364 or id == 8042 or id == 8050 end
+    C_Spell.GetSpellCooldown = function(id) return cooling[id] or { isActive = false } end
+    C_Spell.GetSpellCooldownDuration = function(id) return { id } end
+    SP.BestSpell = function(name) return name == "Lightning Bolt" and 403 or bolt(name) end
+    clock = 501.2
+    SP.RefreshSwing()
+    local shock, storm = ShamanPilotSwing.shock, ShamanPilotSwing.storm
+    check(shock.shown and shock.spell == 8042 and storm.shown and not storm.cooling, "both ready, Earth Shock first")
+    SP.ShockCast(8050)
+    cooling[8050], cooling[17364] = { isActive = true, isOnGCD = false }, { isActive = true, isOnGCD = true }
+    clock = 501.4
+    SP.RefreshSwing()
+    check(shock.spell == 8050 and shock.cooling and shock.cooldown.shown, "the shock cast last, on cooldown")
+    check(not storm.cooling, "the global cooldown does not count")
+    cooling[8050] = nil
+    clock = 501.6
+    SP.RefreshSwing()
+    check(not shock.cooling and not shock.cooldown.shown, "ready again")
+    SP.db.swingSpells = false
+    clock = 501.8
+    SP.RefreshSwing()
+    check(not shock.shown and not storm.shown, "icons switched off")
+    SP.db.swingSpells = true
+    SP.Knows, C_Spell.GetSpellCooldown, C_Spell.GetSpellCooldownDuration = realKnows, realCooldown, realObject
+    clock = 501
+    core.scripts.OnEvent(core, "PLAYER_SWING", 2, 1)
+    check(select(2, SP.SwingTiming()) == 3.5, "only the main hand counts")
+    reach = false
+    SP.RefreshSwing()
+    check(ShamanPilotSwing.label.text == "Zu weit weg", "out of reach")
+    reach, clock = true, 504
+    SP.RefreshSwing()
+    check(ShamanPilotSwing.label.text == "Schlagbereit" and ShamanPilotSwing.time.text == "", "the blow is due")
+    clock = 511
+    SP.RefreshSwing()
+    check(not ShamanPilotSwing.shown, "gone when you stopped fighting")
+    core.scripts.OnEvent(core, "PLAYER_SWING", 1.5, 0)
+    SP.RefreshSwing()
+    check(ShamanPilotSwing.shown and not ShamanPilotSwing.mark.shown, "no mark when a bolt never fits")
+    core.scripts.OnEvent(core, "PLAYER_EQUIPMENT_CHANGED", 1)
+    check(SP.SwingTiming(), "a new helmet changes nothing")
+    core.scripts.OnEvent(core, "PLAYER_EQUIPMENT_CHANGED", 16)
+    check(not SP.SwingTiming(), "a new weapon starts over")
+    core.scripts.OnEvent(core, "PLAYER_SWING", 3, 0)
+    SP.db.swing = false
+    SP.RefreshSwing()
+    check(not ShamanPilotSwing.shown, "switched off")
+    SP.db.swing = true
+    local oldSecret, oldSpeed = issecretvalue, UnitAttackSpeed
+    issecretvalue = function(value) return value == "secret" end
+    UnitAttackSpeed = function() return 3.2 end
+    SP.ResetSwing()
+    core.scripts.OnEvent(core, "PLAYER_SWING", "secret", "secret")
+    UnitAttackSpeed = function() return "secret" end
+    check(select(2, SP.SwingTiming()) == 3.2, "hidden numbers: the speed of the weapon")
+    clock = clock + 3
+    core.scripts.OnEvent(core, "PLAYER_SWING", "secret", "secret")
+    check(select(2, SP.SwingTiming()) == 3.2, "and the last one known when that is hidden too")
+    issecretvalue, UnitAttackSpeed = oldSecret, oldSpeed
+    SP.SwingDebug()
+    SP.ResetSwing()
+    SP.db.swingPosition = nil
+    local anchor
+    ShamanPilotSwing.SetPoint = function(_, _, to) anchor = to end
+    SP.PlaceSwing()
+    ShamanPilotSwing.SetPoint = nil
+    check(anchor == ShamanPilotTotemBar, "sits on the totem bar, not behind the action bars")
+    SP.db.lockBar = true
+    local mouse
+    ShamanPilotSwing.EnableMouse = function(_, on) mouse = on end
+    SP.PreviewSwing()
+    check(mouse == true, "can be dragged while you look at it")
+    clock = clock + 13
+    SP.RefreshSwing()
+    check(mouse == false, "and lets clicks through afterwards")
+    ShamanPilotSwing.EnableMouse = nil
+    SP.db.lockBar = false
+    SP.db.swing = true
+    core.scripts.OnEvent(core, "PLAYER_LEAVE_COMBAT")
+    SP.PreviewSwing()
+    check(ShamanPilotSwing.shown, "preview")
+    clock = 530
+    SP.RefreshSwing()
+    GetTime, UnitExists, UnitCanAttack, C_Spell.GetSpellInfo, C_SwingTimer, SP.BestSpell = realTime, realTarget, realAttack, realInfo, nil, bolt
+    SP.OpenWindow("settings")
+end
+
 -- every German text has its key, every key used in the code has its German text
-local files = { "Alerts", "AutoSet", "Balance", "Bar", "Compact", "Core", "Gear", "Radar", "Scan", "Totems", "Trainer", "WeaponBar", "Weapons", "Window" }
+local files = { "Alerts", "AutoSet", "Balance", "Bar", "Compact", "Core", "Gear", "Radar", "Scan", "Swing", "Totems", "Trainer", "WeaponBar", "Weapons", "Window" }
 for _, name in ipairs(files) do
     local source = assert(io.open(root .. "/ShamanPilot/" .. name .. ".lua")):read("*a")
     for key in source:gmatch('[^%w]L%("(.-[^\\])"%)') do
@@ -1021,7 +1130,7 @@ end
 for _, step in ipairs(SP.Milestones()) do check(SP.Translations.deDE[step.text], "milestone translated: " .. step.text) end
 
 -- after an update without a restart the new files are missing: no errors then
-local old, keep = { "CreateRadar", "PlaceRadar", "CreateBalance", "PlaceBalance", "BillCast", "BalanceStart", "BalanceEnd", "TotemLost", "CheckPlace", "CheckBoss", "AutoAfterCombat", "AutoSet", "GroupInRange", "HideGearSheet" }, {}
+local old, keep = { "CreateRadar", "PlaceRadar", "CreateBalance", "PlaceBalance", "BillCast", "BalanceStart", "BalanceEnd", "TotemLost", "CheckPlace", "CheckBoss", "AutoAfterCombat", "AutoSet", "GroupInRange", "HideGearSheet", "CreateSwing", "PlaceSwing", "RecordSwing", "ResetSwing", "ShockCast" }, {}
 for _, name in ipairs(old) do keep[name] = SP[name] SP[name] = nil end
 core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
 core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
@@ -1033,6 +1142,65 @@ SP.RefreshCompact()
 SP.OpenWindow("settings")
 SP.OpenWindow("enemies")
 for name, fn in pairs(keep) do SP[name] = fn end
+
+-- Second look at the totems: moved ones, short ones in a fight, death, loading screens, texts
+do
+    local here, dead, errorNow = { 0, 0 }, false, nil
+    local old = { UnitPosition, UnitIsDeadOrGhost, GetTotemInfo, issecretvalue, UIErrorsFrame, C_Spell.GetSpellDescription, C_Timer }
+    local timers = {}
+    C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end, NewTicker = old[7].NewTicker, NewTimer = old[7].NewTimer }
+    local function run() local list = timers timers = {} for _, fn in ipairs(list) do fn() end end
+    UnitPosition = function() return here[2], here[1], 0, 1 end
+    UnitIsDeadOrGhost = function() return dead end
+    UIErrorsFrame = { AddMessage = function(_, text) errorNow = text end }
+    C_Spell.GetSpellDescription = function(id)
+        return ({ [8177] = "Redirects one harmful spell every 10 seconds to itself. Lasts 45 sec.", [8071] = "30 yards. Lasts 5 min.",
+            [2484] = "Slows within 10 yards. Lasts 45 sec." })[id] or ""
+    end
+    SP.db.totemDurations = {}
+    SP.ResetTotems()
+    check(SP.TotemLasts(8177) == 45, "Grounding lasts 45 seconds, not 10: " .. SP.TotemLasts(8177))
+    issecretvalue = function(value) return value == "secret" end
+    GetTotemInfo = function() return "secret" end
+    SP.TotemCast(8071)
+    here = { 60, 0 }
+    check(SP.TotemDistance(2) == 60, "sixty yards away")
+    now = now + 5
+    SP.TotemCast(SP.TOTEMIC_CALL)
+    check(SP.TotemDistance(2) == 0, "Totemic Call brings them along")
+    core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2) run()
+    check(SP.TotemState(2).active and errorNow == nil, "and they still stand")
+    -- a short totem that simply ran out after the fight
+    now = now + 10
+    SP.TotemCast(2484)
+    now = now + 46
+    GetTotemInfo = function() return false, "", 0, 0 end
+    core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2) run()
+    check(errorNow == nil, "running out is no destruction: " .. tostring(errorNow))
+    -- death takes all of them
+    GetTotemInfo = function() return "secret" end
+    SP.TotemCast(8071)
+    now, dead = now + 5, true
+    core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2) run()
+    check(errorNow == nil, "nobody destroyed the totems of a dead shaman")
+    dead = false
+    -- a loading screen in between
+    SP.TotemCast(8071)
+    now = now + 5
+    core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+    SP.ResetTotems() run()
+    check(errorNow == nil, "a loading screen destroys nothing")
+    UnitPosition, UnitIsDeadOrGhost, GetTotemInfo, issecretvalue, UIErrorsFrame, C_Spell.GetSpellDescription, C_Timer = old[1], old[2], old[3], old[4], old[5], old[6], old[7]
+    SP.ResetTotems()
+end
+
+-- The set chosen in combat: "Drop all" has the new totems ready as a sequence, and Riptide is a talent
+check(ShamanPilotBarDropAll:GetAttribute("turn1") and ShamanPilotBarDropAll:GetAttribute("turn1"):find("^/castsequence"), "a sequence for every set")
+check(SP.Entry("Riptide").talent and SP.Entry("Mana Tide Totem").ranks[1][1] == 16190 and SP.Entry("Fire Nova") and SP.Entry("Totemic Call"), "spells trainers and talents teach")
+SP.db.testSpot = { "CENTER", "CENTER", 100, 50 }
+SP.KeepSpot("testSpot", 1, 2)
+check(SP.db.testSpot[3] == 50 and SP.db.testSpot[4] == 25, "twice the size, half the offset: it stays")
+SP.db.testSpot = nil
 
 -- Spanish: the esES file fills a table for esES and esMX, with every German key
 for _, code in ipairs({ "esES", "esMX" }) do

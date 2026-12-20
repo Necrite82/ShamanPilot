@@ -123,6 +123,17 @@ function SP.RefreshTalentBar()
     strip.build = build
 end
 
+function SP.PlaceTalentBar()
+    if not strip then return end
+    strip:ClearAllPoints()
+    local spot = SP.db.talentBarPosition
+    if type(spot) == "table" and type(spot[1]) == "string" then
+        strip:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
+    else
+        strip:SetPoint("TOP", UIParent, "TOP", 0, -140)
+    end
+end
+
 function SP.CreateTalentBar()
     strip = CreateFrame("Button", "ShamanPilotTalentBar", UIParent, "BackdropTemplate")
     strip:SetSize(230, 46)
@@ -133,12 +144,7 @@ function SP.CreateTalentBar()
     strip:SetMovable(true)
     strip:RegisterForDrag("LeftButton")
     strip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    local spot = SP.db.talentBarPosition
-    if type(spot) == "table" and type(spot[1]) == "string" then
-        strip:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
-    else
-        strip:SetPoint("TOP", UIParent, "TOP", 0, -140)
-    end
+    SP.PlaceTalentBar()
     strip:SetScript("OnDragStart", function(self) if not SP.db.lockBar then self:StartMoving() end end)
     strip:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()

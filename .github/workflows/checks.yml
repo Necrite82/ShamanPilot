@@ -14,4 +14,4 @@ jobs:
             find ShamanPilot tests -name '*.lua' -exec "luac$version" -p {} +
             "lua$version" tests/run.lua
           done
-      - run: python3 tools/build.py --check
+      - run: python3 tools/build.py && python3 tools/build.py --check

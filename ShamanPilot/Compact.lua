@@ -13,9 +13,10 @@ for name, text in pairs({
     ShamanPilotKey4 = "Drop air totem", ShamanPilotBarDropAll = "Drop all totems", ShamanPilotBarRecall = "Totemic Recall",
     ShamanPilotSetSwitch = "Next totem set", ShamanPilotweaponButton = "Cast weapon imbue", ShamanPilotshieldButton = "Cast shield",
 }) do
-    _G["BINDING_NAME_CLICK " .. name .. ":LeftButton"] = L(text)
+    -- a mouse button of its own: "shift" on the bars belongs to dragging, a key binding may use it
+    _G["BINDING_NAME_CLICK " .. name .. ":Keys"] = L(text)
 end
-_G["BINDING_NAME_CLICK ShamanPilotSetSwitch:RightButton"] = L("Previous totem set")
+_G["BINDING_NAME_CLICK ShamanPilotSetSwitch:KeysBack"] = L("Previous totem set")
 local white = "Interface\\Buttons\\WHITE8X8"
 local bar, switch, all, recall
 local buttons = {}
@@ -105,7 +106,8 @@ function SP.UpdateCompactActions()
     bar.grip:SetShown(not SP.db.lockBar)
     -- unlocked, the strip on top is a visible handle
     bar.head.back:SetShown(not SP.db.lockBar)
-    bar.head.hint:SetShown(not SP.db.lockBar)
+    -- on a vertical bar the strip has only room for the name of the set
+    bar.head.hint:SetShown(not SP.db.lockBar and not SP.Vertical())
     local active = setIndex(SP.ActiveSet())
     switch:SetAttribute("count", #SP.Sets)
     switch:SetAttribute("set", active)
@@ -122,11 +124,32 @@ function SP.UpdateCompactActions()
             button.icon:SetTexture(id and SP.SpellIcon(id) or 134400)
             button.icon:SetDesaturated(id == nil)
             button:SetShown(index == active)
+            -- nothing learned yet: say what it is and from which level
+            button.title = not id and SP.ElementName(slot) or nil
+            if id then
+                button.hint = L("Left click: drop totem. Right click: all totems of this element.")
+            else
+                local first = SP.FirstTotemLevel(slot)
+                local level = SP.Number(SP.Call(UnitLevel, "player")) or 1
+                button.hint = first and (level >= first and L("learn at the trainer") or string.format(L("from level %d"), first)) or L("not learned yet")
+            end
         end
-        keys[slot]:SetAttribute("clickbutton", buttons[slot][active])
-        keys[slot].spell = buttons[slot][active].spell
+        keys[slot]:SetAttribute("spell", buttons[slot][active].spell)
     end
     SP.LayoutFlyouts()
+    -- For a set chosen in combat: Blizzard's bar keeps the old totems until the fight is over, so "Drop all" casts the
+    -- new ones in turn. The set switch exchanges the action by itself (its snippet below).
+    for _, button in ipairs({ all, _G.ShamanPilotDropAll }) do
+        for index = 1, SP.MAX_SETS do
+            local entry, names = SP.Sets[index], {}
+            for _, slot in ipairs(entry and SP.SlotOrder or {}) do
+                local id = buttons[slot][index].spell
+                if id then names[#names + 1] = SP.SpellName(id) end
+            end
+            button:SetAttribute("turn" .. index, #names > 0 and "/castsequence reset=combat/15 " .. table.concat(names, ", ") or nil)
+        end
+        button:SetAttribute("callset", SP.Knows(SP.CALL_OF_THE_ELEMENTS) and active or nil)
+    end
     if SP.Knows(SP.CALL_OF_THE_ELEMENTS) then
         all:SetAttribute("type", "spell")
         all:SetAttribute("spell", SP.CALL_OF_THE_ELEMENTS)
@@ -181,11 +204,20 @@ function SP.LayoutFlyouts()
         end
         local step = SIZE - 2 + GAP
         -- upwards the fold-out also spans the drag strip above the bar
-        local pad = SP.FoldDirection() == "up" and (bar.head:GetHeight() + 2) or GAP
-        SP.ArrangeFold(fly, buttons[slot][1], fly.buttons, used, SIZE, step, pad)
+        local direction = SP.FoldDirection(bar, used * step + 24)
+        local pad = direction == "up" and (bar.head:GetHeight() + 2) or GAP
         fly:SetAttribute("hover", SP.db.flyoutHover == true)
         fly.count = used
-        fly:Hide()
+        bar.direction = direction
+        -- bags and quests refresh the bars all the time: an open fold-out with the same totems stays open
+        local ids = { direction, tostring(pad), tostring(SP.db.flyoutHover) }
+        for index = 1, used do ids[#ids + 1] = tostring(fly.buttons[index].spell) end
+        local signature = table.concat(ids, ":")
+        if fly.signature ~= signature then
+            fly.signature = signature
+            SP.ArrangeFold(fly, buttons[slot][1], fly.buttons, used, SIZE, step, pad, direction)
+            fly:Hide()
+        end
     end
 end
 
@@ -280,7 +312,7 @@ function SP.RefreshCompact()
 end
 
 local function tooltip(self)
-    SP.TooltipAt(self, "ANCHOR_TOP")
+    SP.BarTooltip(self, bar.direction or SP.FoldDirection(), self.inside)
     if self.spell then GameTooltip:SetSpellByID(self.spell) else GameTooltip:SetText(self.title or "ShamanPilot") end
     if self.standing then
         GameTooltip:AddLine(" ")
@@ -292,18 +324,14 @@ local function tooltip(self)
     GameTooltip:Show()
 end
 
-local function save()
-    local point, _, relative, x, y = bar:GetPoint()
-    SP.db.compactPosition = { point, relative, x, y }
-end
-
 local function place()
     bar:ClearAllPoints()
     local spot = SP.db.compactPosition
     if type(spot) == "table" and type(spot[1]) == "string" then
         bar:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
     else
-        bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 190)
+        -- a vertical bar stands aside, its middle belongs to the enemy scan
+        bar:SetPoint("BOTTOM", UIParent, "BOTTOM", SP.Vertical() and -190 or 0, 190)
     end
 end
 SP.PlaceCompactBar = function() if bar then place() end end
@@ -382,9 +410,7 @@ function SP.CreateCompactBar()
     head.hint:SetTextColor(.94, .82, .54)
     head.hint:SetText(L("drag to move"))
     bar.head = head
-    head:RegisterForDrag("LeftButton")
-    head:SetScript("OnDragStart", function() if not SP.db.lockBar and not SP.InCombat() then bar:StartMoving() end end)
-    head:SetScript("OnDragStop", function() bar:StopMovingOrSizing() save() end)
+    SP.DragBar(head, bar, "compactPosition")
     bar.setLabel = outlined(head, 10)
     bar.setLabel:SetPoint("LEFT", 2, 0)
     bar.setLabel:SetTextColor(.94, .82, .54)
@@ -407,10 +433,10 @@ function SP.CreateCompactBar()
     switch:SetAttribute("count", #SP.Sets)
     -- runs in the secure environment: next set, show its buttons
     switch:SetAttribute("_onclick", [=[
-        if IsShiftKeyDown() then return end
+        if IsShiftKeyDown() and button ~= "Keys" and button ~= "KeysBack" then return end
         local count = self:GetAttribute("count")
         local set = (self:GetAttribute("set") or 1) % count + 1
-        if button == "RightButton" then set = ((self:GetAttribute("set") or 1) - 2) % count + 1 end
+        if button == "RightButton" or button == "KeysBack" then set = ((self:GetAttribute("set") or 1) - 2) % count + 1 end
         self:SetAttribute("set", set)
         local index = 1
         local other = self:GetFrameRef("totem1")
@@ -423,17 +449,36 @@ function SP.CreateCompactBar()
         for slot = 1, 4 do
             local key = self:GetFrameRef("key" .. slot)
             local target = self:GetFrameRef("slot" .. slot .. "set" .. set)
-            if key and target then key:SetAttribute("clickbutton", target) end
+            if key and target then key:SetAttribute("spell", target:GetAttribute("spell")) end
+        end
+        for index = 1, 2 do
+            local all = self:GetFrameRef("all" .. index)
+            if all then
+                local page = all:GetAttribute("callset")
+                if page and page == set then
+                    all:SetAttribute("type", "spell")
+                else
+                    all:SetAttribute("macrotext", all:GetAttribute("turn" .. set))
+                    all:SetAttribute("type", all:GetAttribute("turn" .. set) and "macro" or nil)
+                end
+            end
         end
     ]=])
-    switch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    switch:RegisterForClicks("AnyUp")
     switch:HookScript("OnAttributeChanged", function(_, name, value)
         if name ~= "set" then return end
         local entry = SP.Sets[SP.Number(value) or 1]
         if entry and SP.db.activeSet ~= entry[1] then
             SP.db.activeSet = entry[1]
             SP.RememberSetForSpec()
-            if SP.InCombat() then pending = true else SP.SettingsChanged() end
+            if SP.InCombat() then
+                pending = true
+                -- until the fight is over "Drop all" places them one after the other
+                all.hint = L("Set changed in combat: one totem per click. After the fight all four at once again.")
+                all.spell = nil
+            else
+                SP.SettingsChanged()
+            end
         end
         paintSwitch()
     end)
@@ -464,6 +509,7 @@ function SP.CreateCompactBar()
             SP.WatchClicks(button)
             button:SetSize(SIZE - 2, SIZE - 2)
             button.hint = L("Drops this totem now, whatever the set says.")
+            button.inside = true
             button:SetScript("OnEnter", tooltip)
             button:SetScript("OnLeave", GameTooltip_Hide)
             SecureHandlerWrapScript(button, "OnClick", fly, [=[ if not down then owner:Hide() end ]=])
@@ -508,7 +554,6 @@ function SP.CreateCompactBar()
                 end
                 return false
             ]=])
-            button.hint = L("Left click: drop totem. Right click: all totems of this element.")
             button:SetScript("OnEnter", tooltip)
             button:SetScript("OnLeave", GameTooltip_Hide)
             -- after the tooltip scripts: setting a script later would drop these wraps
@@ -549,12 +594,14 @@ function SP.CreateCompactBar()
     recall:SetScript("OnEnter", tooltip)
     recall:SetScript("OnLeave", GameTooltip_Hide)
 
-    -- one key per element: a stand-in button that clicks the element's
-    -- button of the active set (Bindings.xml)
+    SecureHandlerSetFrameRef(switch, "all1", all)
+    if _G.ShamanPilotDropAll then SecureHandlerSetFrameRef(switch, "all2", _G.ShamanPilotDropAll) end
+
+    -- one key per element: a hidden button with the totem of the active set (Bindings.xml)
     for _, slot in ipairs(SP.SlotOrder) do
         local key = CreateFrame("Button", "ShamanPilotKey" .. slot, UIParent, "SecureActionButtonTemplate")
-        key:RegisterForClicks("AnyUp")
-        key:SetAttribute("type", "click")
+        key:RegisterForClicks("AnyUp", "AnyDown")
+        key:SetAttribute("type", "spell")
         SP.WatchClicks(key)
         SecureHandlerSetFrameRef(switch, "key" .. slot, key)
         keys[slot] = key

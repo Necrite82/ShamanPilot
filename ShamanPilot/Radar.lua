@@ -213,6 +213,7 @@ end
 
 function SP.PreviewRadar()
     if not frame then return end
+    if not SP.db.radar then SP.Print(L("Switch it on first.")) return end
     if inInstance() then frame.inside = nil else previewUntil = SP.Now() + 12 end
     SP.RefreshRadar()
 end

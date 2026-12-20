@@ -13,6 +13,7 @@ SP.SlotOrder = { 2, 1, 3, 4 }
 
 SP.CALL_OF_THE_ELEMENTS = 66842
 SP.TOTEMIC_RECALL = 36936
+SP.TOTEMIC_CALL = 437009 -- brings the standing totems to you
 SP.REINCARNATION = 20608
 SP.ANKH = 17030
 
@@ -34,6 +35,7 @@ end
 -- the list is only the fallback. Sentry Totem has no area.
 local REACH = {
     ["Earthbind Totem"] = 10, ["Magma Totem"] = 8, ["Stoneclaw Totem"] = 8, ["Sentry Totem"] = false,
+    ["Searing Totem"] = 20,
 }
 local reaches = {}
 
@@ -43,8 +45,9 @@ function SP.TotemReach(entry, spell)
     spell = spell or entry.ranks[1][1]
     if reaches[spell] == nil then
         local text = SP.Text(Call(C_Spell and C_Spell.GetSpellDescription, spell))
-        local yards = text and (text:match("(%d+)%s*[Mm]eter") or text:match("(%d+)%s*[Yy]ard"))
-        reaches[spell] = tonumber(yards) or false
+        local yards = text and (text:match("(%d+)%s*[Mm]eter") or text:match("(%d+)%s*[Yy]ard") or text:match("(%d+)%s*m[%s%.,]"))
+        -- without a text yet the client is still loading it: ask again next time
+        if text then reaches[spell] = tonumber(yards) or false end
     end
     return reaches[spell] or REACH[entry.name] or 30
 end

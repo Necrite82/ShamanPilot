@@ -136,7 +136,12 @@ local function layout()
             row.glow:SetColorTexture(color[1], color[2], color[3], 1)
             row.title:SetTextColor(color[1], color[2], color[3])
             row.icon:SetTexture(notice.icon or 134400)
+            row.title:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
             row.title:SetText(notice.title)
+            -- a long text gets smaller rather than losing its number at the end
+            local wide = SP.Number(SP.Call(row.title.GetUnboundedStringWidth or row.title.GetStringWidth, row.title))
+            local room = WIDTH - ICON - 32
+            if wide and wide > room then row.title:SetFont(STANDARD_TEXT_FONT, math.max(13, math.floor(22 * room / wide)), "OUTLINE") end
             row.sub:SetText(notice.sub or "")
             row:Show()
             index = index + 1
@@ -304,6 +309,7 @@ end
 
 -- Ankh, Fish Oil and Shiny Fish Scales: when the last few are being used up
 function SP.WatchReagents()
+    if SP.leaving then return end -- at a loading screen the bags read empty
     for _, item in ipairs(SP.Stock()) do
         local before = counts[item.item]
         counts[item.item] = item.count
