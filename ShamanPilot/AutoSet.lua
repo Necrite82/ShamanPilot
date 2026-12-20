@@ -33,7 +33,7 @@ function SP.NextAutoSet(key)
     local auto = store()
     if type(key) == "number" then auto.map[key] = value else auto[key] = value end
     SP.db.autoPlace = nil
-    SP.CheckPlace()
+    SP.CheckPlace(true)
 end
 
 function SP.AutoSetName(key)
@@ -49,7 +49,7 @@ local function use(set, reason)
 end
 
 -- entering or leaving an instance
-function SP.CheckPlace()
+function SP.CheckPlace(changed)
     if SP.InCombat() then later = true return end
     later = false
     local name, kind, _, _, _, _, _, map = Call(GetInstanceInfo)
@@ -63,7 +63,13 @@ function SP.CheckPlace()
     end
     if SP.db.autoPlace == map then return end
     local wanted = map and SP.AutoSet(map) or SP.AutoSet(kind == "raid" and "raid" or "dungeon")
-    if not wanted then return end
+    if not wanted then
+        -- switched off while you are in there: your own set returns right away
+        local back = changed and SP.db.autoBack
+        if changed then SP.db.autoBack = nil end
+        if back and SP.SetEntry(back) then use(back, name or L("Dungeons")) end
+        return
+    end
     SP.db.autoBack = SP.db.autoBack or SP.ActiveSet()
     SP.db.autoPlace = map
     use(wanted, name or L("Dungeons"))

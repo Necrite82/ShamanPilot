@@ -29,6 +29,11 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 - **Imbue and shield** have their own buttons with time and charges, one click renews them.
 - **Reagents:** Ankh, Fish Oil and Shiny Fish Scales as tiles on the bar, with a reminder at a vendor who sells them.
 
+### Swing timer
+- **Your next blow in view,** for two-handers and for one hand with a shield. The bar turns red when the target is too far away.
+- **Room for a Lightning Bolt:** a mark shows how long a cast still fits in before the next blow.
+- **Shock and Stormstrike** next to the bar light up when they are ready.
+
 ### Radar & totem balance
 - **Radar:** your totems with their range around you and your group as dots. Open world only, because WoW gives addons no positions in dungeons, raids and battlegrounds.
 - **Totem balance:** after the fight you see what your totems did, damage, healing, mana saved by recalling, and which totem is worth its mana.
@@ -107,6 +112,11 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 - **Groß und deutlich, wo du sie haben willst:** Totem zerstört oder läuft aus, Schild weg, Waffe ohne Verzauberung, außer Reichweite.
 - **Waffenzauber und Schild** haben eigene Knöpfe mit Restzeit und Ladungen, ein Klick erneuert sie.
 - **Reagenzien:** Ankh, Fischöl und Glänzende Fischschuppen als Kacheln in der Leiste, mit Erinnerung beim Händler, der sie verkauft.
+
+### Schwungtimer
+- **Dein nächster Schlag im Blick,** für Zweihandwaffen und für Einhand mit Schild. Der Balken wird rot, wenn das Ziel zu weit weg ist.
+- **Platz für einen Blitzschlag:** Eine Markierung zeigt, wie lange ein Zauber noch vor den nächsten Schlag passt.
+- **Schock und Sturmschlag** neben dem Balken leuchten auf, sobald sie bereit sind.
 
 ### Radar & Totem-Bilanz
 - **Radar:** deine Totems mit ihrer Reichweite um dich herum und deine Gruppe als Punkte. Nur in der offenen Welt, denn in Dungeons, Schlachtzügen und auf Schlachtfeldern gibt WoW Addons keine Positionen.

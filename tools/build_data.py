@@ -30,6 +30,13 @@ ZONES = None
 ELEMENTS = {"Call of Earth": 2, "Call of Fire": 1, "Call of Water": 3, "Call of Air": 4}
 
 
+# Trainers teach these although their numbers lie among the rune abilities; Riptide and the first Mana Tide Totem are
+# talents (the client table gives the talent level 1)
+TAUGHT = {408341, 408342, 408343, 408344, 408345, 437009, 408521, 16190}
+TALENT_SPELLS = {"Riptide", "Mana Tide Totem"}
+LEVELS = {16190: 25}
+
+
 def rows(folder, name):
     with open(Path(folder) / f"{name}.csv", encoding="utf-8") as handle:
         yield from csv.DictReader(handle)
@@ -52,6 +59,7 @@ def spells(wago):
     for r in rows(wago, "SpellLevels"):
         if num(r["DifficultyID"]) == 0:
             levels[num(r["SpellID"])] = num(r["BaseLevel"]) or num(r["SpellLevel"])
+    levels.update(LEVELS)
     talents = {num(r["SpellID"]) for r in rows(wago, "Talent")}
     for r in rows(wago, "Talent"):
         for i in range(9):
@@ -71,7 +79,7 @@ def spells(wago):
         # 400000-999999 are rune abilities Forever does not hand out
         if name and spell in talents:
             talented.add(name)
-        if not name or spell in talents or 400000 <= spell < 1000000:
+        if not name or spell not in TAUGHT and (spell in talents or 400000 <= spell < 1000000):
             continue
         if not levels.get(spell):
             continue
@@ -93,7 +101,7 @@ def spells(wago):
             kind = "imbue"
         elif name in SHIELDS:
             kind = "shield"
-        result.append({"name": name, "kind": kind, "slot": slot, "school": school[name], "talent": name in talented,
+        result.append({"name": name, "kind": kind, "slot": slot, "school": school[name], "talent": name in talented or name in TALENT_SPELLS,
                        "ranks": [(s, levels.get(s, 0)) for s in ids]})
     return result
 

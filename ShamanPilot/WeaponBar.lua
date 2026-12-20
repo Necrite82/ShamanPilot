@@ -48,7 +48,7 @@ local function outlined(parent, size)
 end
 
 local function tooltip(self)
-    SP.TooltipAt(self, "ANCHOR_TOP")
+    SP.BarTooltip(self, bar.direction or SP.FoldDirection(), self.inside)
     if self.spell then GameTooltip:SetSpellByID(self.spell) else GameTooltip:SetText(self.title or "ShamanPilot") end
     if self.hint then GameTooltip:AddLine(self.hint, .6, .65, .7, true) end
     if not SP.db.lockBar then GameTooltip:AddLine(L("Shift + drag moves the bar while it is unlocked."), .94, .82, .54, true) end
@@ -118,11 +118,20 @@ function SP.UpdateWeaponActions()
             slot.fold.buttons[index]:Hide()
         end
         local step = SIZE - 2 + GAP
-        local pad = SP.FoldDirection() == "up" and (strip + 2) or GAP
-        SP.ArrangeFold(slot.fold, slot.main, slot.fold.buttons, used, SIZE, step, pad)
+        local direction = SP.FoldDirection(bar, used * step + 24)
+        local pad = direction == "up" and (strip + 2) or GAP
         slot.fold:SetAttribute("hover", SP.db.flyoutHover == true)
         slot.fold.count = used
-        slot.fold:Hide()
+        bar.direction = direction
+        -- an open fold-out with the same spells stays open when bags or quests refresh the bars
+        local ids = { direction, tostring(pad), tostring(SP.db.flyoutHover) }
+        for index = 1, used do ids[#ids + 1] = tostring(slot.fold.buttons[index].spell) end
+        local signature = table.concat(ids, ":")
+        if slot.fold.signature ~= signature then
+            slot.fold.signature = signature
+            SP.ArrangeFold(slot.fold, slot.main, slot.fold.buttons, used, SIZE, step, pad, direction)
+            slot.fold:Hide()
+        end
     end
     SP.RefreshWeaponBar()
 end
@@ -166,11 +175,6 @@ function SP.RefreshWeaponBar()
     main.icon:SetVertexColor(1, open and .35 or 1, open and .35 or 1)
     local last = shield and shield.charges == 1
     main.time:SetTextColor(1, last and .6 or 1, last and .2 or 1)
-end
-
-local function save()
-    local point, _, relative, x, y = bar:GetPoint()
-    SP.db.weaponPosition = { point, relative, x, y }
 end
 
 local function place()
@@ -238,9 +242,7 @@ function SP.CreateWeaponBar()
     head:SetPoint("TOPRIGHT")
     head:SetHeight(16)
     head:EnableMouse(true)
-    head:RegisterForDrag("LeftButton")
-    head:SetScript("OnDragStart", function() if not SP.db.lockBar and not SP.InCombat() then bar:StartMoving() end end)
-    head:SetScript("OnDragStop", function() bar:StopMovingOrSizing() save() end)
+    SP.DragBar(head, bar, "weaponPosition")
     head.back = head:CreateTexture(nil, "BACKGROUND")
     head.back:SetAllPoints()
     head.back:SetColorTexture(.94, .82, .54, .18)
@@ -265,6 +267,7 @@ function SP.CreateWeaponBar()
         for index = 1, FOLD do
             local button = iconButton("ShamanPilotFold" .. kind .. index, fold, SIZE - 2)
             button.hint = L("Casts this now and keeps it as your choice.")
+            button.inside = true
             SecureHandlerWrapScript(button, "OnClick", fold, [=[ if not down then owner:Hide() end ]=])
             SecureHandlerWrapScript(button, "OnEnter", fold, [=[ return ]=])
             SecureHandlerWrapScript(button, "OnLeave", fold, [=[

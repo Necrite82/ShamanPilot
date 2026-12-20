@@ -10,8 +10,12 @@ end
 function SP.RecordTrainer()
     local count = Number(Call(GetNumTrainerServices))
     if not count or count == 0 then return end
+    -- the second value is "available" or "used": prices stored under it can never be found
+    for old in pairs(SP.db.costs) do
+        if old:find("|available$") or old:find("|unavailable$") or old:find("|used$") then SP.db.costs[old] = nil end
+    end
     for index = 1, count do
-        local name, rank = Call(GetTrainerServiceInfo, index)
+        local name, _, _, _, rank = Call(GetTrainerServiceInfo, index)
         local cost = Number(Call(GetTrainerServiceCost, index))
         if name and cost then SP.db.costs[key(name, rank)] = cost end
     end

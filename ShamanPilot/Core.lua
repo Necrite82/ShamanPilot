@@ -9,8 +9,9 @@ local watched = {
     "PLAYER_TOTEM_UPDATE", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_LEVEL_UP",
     "UNIT_SPELLCAST_SUCCEEDED", "BAG_UPDATE_DELAYED", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE",
     "TRAINER_SHOW", "TRAINER_UPDATE", "PLAYER_ENTERING_WORLD", "UPDATE_MULTI_CAST_ACTIONBAR",
-    "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_DISABLED", "UNIT_FACTION", "MERCHANT_SHOW",
+    "PLAYER_LEAVING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_DISABLED", "UNIT_FACTION", "MERCHANT_SHOW",
     "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
+    "PLAYER_SWING", "PLAYER_LEAVE_COMBAT", "PLAYER_EQUIPMENT_CHANGED",
     "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED",
 }
 
@@ -44,6 +45,7 @@ function SP.SettingsChanged()
     SP.RefreshTalentBar()
     SP.RefreshScan()
     part("PlaceRadar")
+    part("PlaceSwing")
     SP.RefreshSetLabel()
     SP.RefreshBar()
     SP.RenderWindow()
@@ -82,7 +84,7 @@ local function initialize()
     SP.db.setBySpec = type(SP.db.setBySpec) == "table" and SP.db.setBySpec or {}
     SP.RebuildSets()
     SP.db.totemDurations = type(SP.db.totemDurations) == "table" and SP.db.totemDurations or {}
-    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "groupRange", "radar", "milestones" }) do
+    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "groupRange", "radar", "milestones", "swing", "swingBolt", "swingSpells" }) do
         if type(SP.db[key]) ~= "boolean" then SP.db[key] = true end
     end
     SP.db.lockBar = SP.db.lockBar == true
@@ -95,6 +97,7 @@ local function initialize()
     SP.CreateNotices()
     part("CreateRadar")
     part("CreateBalance")
+    part("CreateSwing")
     SP.CreateWindow()
     SP.RefreshSetLabel()
     for _, event in ipairs(watched) do pcall(events.RegisterEvent, events, event) end
@@ -122,6 +125,13 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
         SP.RefreshCompact()
         return
     end
+    if event == "PLAYER_LEAVING_WORLD" then SP.leaving = true return end
+    if event == "UNIT_FACTION" and unit ~= "target" then return end
+    if event == "PLAYER_SWING" then part("RecordSwing", unit, ...) return end
+    if event == "PLAYER_LEAVE_COMBAT" or event == "PLAYER_EQUIPMENT_CHANGED" then
+        if event == "PLAYER_LEAVE_COMBAT" or unit == nil or unit == 16 then part("ResetSwing") end
+        return
+    end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         local _, spell = ...
         if unit == "player" then
@@ -129,12 +139,16 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
             if SP.Read(spell) == SP.TOTEMIC_RECALL then SP.NoteRecall() end
             SP.TotemCast(spell)
             SP.ShieldCast(SP.Read(spell))
+            part("ShockCast", spell)
             part("BillCast", spell)
         end
         return
     end
     if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_REGEN_DISABLED" or (event == "UNIT_FACTION" and unit == "target") then
-        if event == "PLAYER_REGEN_DISABLED" then part("BalanceStart") end
+        if event == "PLAYER_REGEN_DISABLED" then
+            SP.StopDrag()
+            part("BalanceStart")
+        end
         if event == "PLAYER_TARGET_CHANGED" then part("CheckBoss") end
         SP.RefreshScan()
         if event == "PLAYER_TARGET_CHANGED" then SP.RenderWindow() end
@@ -154,12 +168,17 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
         SP.RecordTrainer()
     end
     if event == "PLAYER_ENTERING_WORLD" then
+        C_Timer.After(2, function() SP.leaving = nil end)
         SP.ResetTotems()
+        part("ResetSwing")
         C_Timer.After(1, function() part("CheckPlace") end)
     end
     if event == "PLAYER_REGEN_ENABLED" then
         part("BalanceEnd")
         part("AutoAfterCombat")
+        SP.RefreshScan()
+        -- the real times of the totems can be read again
+        for slot = 1, 4 do SP.TotemState(slot) end
     end
     if event == "PLAYER_REGEN_ENABLED" and not SP.ActionsPending() and not SP.CompactPending() and not SP.WeaponPending() then
         SP.RefreshBar()

@@ -133,14 +133,20 @@ local function billTotem(slot, entry, spell)
 end
 
 -- every cast of yours: totems go on the bill, other spells are the yardstick
+local recent = {} -- casts just before a fight: the spell that pulled belongs to it
+local called = -10
+
 function SP.BillCast(spell)
     spell = Number(spell)
     if not spell then return end
     if spell == SP.CALL_OF_THE_ELEMENTS then
+        called = SP.Now()
         for _, slot in ipairs(SP.SlotOrder) do
-            local entry, id = SP.ChosenTotem(slot)
-            if id then billTotem(slot, entry, id) end
+            local id = SP.CalledTotem(slot)
+            if id then billTotem(slot, SP.TotemBySpell[id], id) end
         end
+    elseif SP.TotemBySpell[spell] and SP.Now() - called < 1 then
+        return -- one of the four that Call of the Elements has dropped, billed already
     elseif spell == SP.TOTEMIC_RECALL then
         local text = SP.Text(Call(C_Spell and C_Spell.GetSpellDescription, spell)) or ""
         local share = (tonumber(text:match("(%d+)%s*%%")) or 25) / 100
@@ -156,7 +162,12 @@ function SP.BillCast(spell)
         billTotem(SP.TotemSlotBySpell[spell], SP.TotemBySpell[spell], spell)
     else
         local mana = manaCost(spell)
-        if mana > 0 and fight then other[spell] = (other[spell] or 0) + mana end
+        if mana > 0 and fight then
+            other[spell] = (other[spell] or 0) + mana
+        elseif mana > 0 then
+            while recent[1] and SP.Now() - recent[1].time > 4 do table.remove(recent, 1) end
+            recent[#recent + 1] = { spell = spell, mana = mana, time = SP.Now() }
+        end
         return
     end
     checkMilestones()
@@ -234,6 +245,10 @@ function SP.BalanceStart()
     fight = { start = SP.Now(), before = 0 }
     wipe(up)
     wipe(other)
+    for _, cast in ipairs(recent) do
+        if SP.Now() - cast.time <= 4 then other[cast.spell] = (other[cast.spell] or 0) + cast.mana end
+    end
+    wipe(recent)
 end
 
 local function settle(done, damage, spells, heal)

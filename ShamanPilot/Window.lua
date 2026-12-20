@@ -416,9 +416,9 @@ local function questsPage()
             icon = SP.SpellIcon(SP.Elements[line.slot].spell), color = stateColors[line.state] == palette.muted and palette.muted or palette.gold,
             detailColor = stateColors[line.state],
             button = spot and line.state ~= "done" and L("Show on map") or nil,
-            action = function()
+            action = spot and line.state ~= "done" and function()
                 SP.ShowMap(title, { { map = spot.map, x = spot.x, y = spot.y, title = title, sub = place } })
-            end,
+            end or nil,
         })
     end
     local others = SP.ClassQuests()
@@ -434,9 +434,9 @@ local function questsPage()
                 inset = 12, color = quest.done and palette.muted or palette.gold,
                 detailColor = quest.done and palette.green or quest.inLog and palette.blue or palette.muted,
                 button = spot and not quest.done and L("Show on map") or nil,
-                action = function()
+                action = spot and not quest.done and function()
                     SP.ShowMap(title, { { map = spot.map, x = spot.x, y = spot.y, title = title, sub = place } })
-                end,
+                end or nil,
             })
         end
     end
@@ -688,12 +688,17 @@ local function generalSettings()
     settingToggle("specSets", "Each talent group keeps its own set", "With dual spec, switching talent groups brings back the set you used there last.")
     row(L("Reset window positions"), nil, {
         action = function()
-            if SP.InCombat() then return end
+            if SP.InCombat() then SP.Print(L("Not possible in combat")) return end
+            SP.db.talentBarPosition, SP.db.scanPosition = nil, nil
+            SP.PlaceTalentBar()
+            SP.PlaceScan()
             SP.db.windowPosition, SP.db.barPosition, SP.db.compactPosition, SP.db.mapWindow = nil, nil, nil, nil
             SP.db.noticePosition = nil
             SP.PlaceNotice()
             SP.db.radarPosition, SP.db.balancePosition = nil, nil
             if SP.PlaceRadar then SP.PlaceRadar() SP.PlaceBalance() end
+            SP.db.swingPosition = nil
+            if SP.PlaceSwing then SP.PlaceSwing() end
             SP.db.weaponPosition = nil
             SP.PlaceWeaponBar()
             U.window:ClearAllPoints()
@@ -725,6 +730,7 @@ local function barSettings()
         button = L(vertical and "Make horizontal" or "Make vertical"), action = function()
             if SP.InCombat() then return end
             SP.db.barOrientation = vertical and "horizontal" or "vertical"
+            SP.PlaceCompactBar()
             SP.SettingsChanged()
         end,
     })
@@ -753,6 +759,8 @@ local function barSettings()
             local index = 1
             for i, value in ipairs(scales) do if math.abs(value - scale) < .01 then index = i end end
             SP.db.barScale = scales[index % #scales + 1]
+            SP.KeepSpot("barPosition", scale, SP.db.barScale)
+            SP.PlaceBar()
             SP.SettingsChanged()
         end,
     })
@@ -762,17 +770,33 @@ local noticeSizes = { .8, 1, 1.25, 1.5 }
 local CARD = { long = "After fights of 20 seconds or more", all = "After every fight", off = "Never" }
 local CARD_NEXT = { long = "all", all = "off", off = "long" }
 
-local function nextSize(key)
+local function nextSize(key, position)
     local size, index = SP.db[key] or 1, 1
     for i, value in ipairs(noticeSizes) do if math.abs(value - size) < .01 then index = i end end
     SP.db[key] = noticeSizes[index % #noticeSizes + 1]
+    SP.KeepSpot(position, size, SP.db[key])
 end
 
 local function extraSettings()
-    if not SP.CreateRadar then
+    if not SP.CreateRadar or not SP.CreateSwing then
         section(L("Restart WoW once"), L("This update brings new files. WoW only reads them when it starts, a reload is not enough."))
         return
     end
+    section(L("Swing timer"), L("For two-handers and for one hand with a shield."))
+    settingToggle("swing", "Show the swing timer", "Fills up until your next blow. Red: your target is too far away.")
+    settingToggle("swingBolt", "Mark the time for a Lightning Bolt", "Blue part: a Lightning Bolt started now is done before the next blow.")
+    settingToggle("swingSpells", "Show shock and Stormstrike next to it", "Icons: your shock and Stormstrike. They light up when they are ready.")
+    row(L("Look at the swing timer"), L("Shows it for a few seconds. Drag it to where you want it while the bars are unlocked."), {
+        button = L("Show"), action = function() SP.PreviewSwing() end,
+    })
+    row(L("Size of the swing timer"), fmt("%d %%", math.floor((SP.db.swingScale or 1) * 100 + .5)), {
+        button = L("Change"), action = function()
+            nextSize("swingScale", "swingPosition")
+            SP.PlaceSwing()
+            SP.PreviewSwing()
+            SP.RenderWindow()
+        end,
+    })
     section(L("Totem radar"), L("Open world only: in dungeons, raids and battlegrounds WoW gives addons no positions."))
     settingToggle("radar", "Show the totem radar", "While a totem stands: your totems with their range, and your group as dots.")
     row(L("Look at the radar"), L("Shows it for a few seconds. Drag it to where you want it while the bars are unlocked."), {
@@ -780,7 +804,7 @@ local function extraSettings()
     })
     row(L("Size of the radar"), fmt("%d %%", math.floor((SP.db.radarScale or 1) * 100 + .5)), {
         button = L("Change"), action = function()
-            nextSize("radarScale")
+            nextSize("radarScale", "radarPosition")
             SP.PlaceRadar()
             SP.PreviewRadar()
             SP.RenderWindow()
@@ -822,6 +846,7 @@ local function alertSettings()
             local index = 1
             for i, value in ipairs(noticeSizes) do if math.abs(value - size) < .01 then index = i end end
             SP.db.noticeScale = noticeSizes[index % #noticeSizes + 1]
+            SP.KeepSpot("noticePosition", size, SP.db.noticeScale)
             SP.PlaceNotice()
             SP.PreviewNotices()
             SP.RenderWindow()
@@ -893,7 +918,6 @@ local function renderChrome()
         x = x + (tab:GetWidth() or 110) - 2
     end
     redButton(U.gear, settings)
-    for _, btn in ipairs(U.headerButtons or {}) do btn:Hide() end
     local list = {}
     if settings then
         for _, entry in ipairs(SETTINGS) do
@@ -912,14 +936,28 @@ local function renderChrome()
     end
     if #list < 2 then list = {} end
     local bx = 16
+    local widths, sum = {}, 0
     for index, entry in ipairs(list) do
         local btn = headerButton(index)
         btn.run = entry.run
         btn:SetText(L(entry.label))
         local label = btn:GetFontString()
+        if label and label.SetWidth then label:SetWidth(0) end
         local width = label and label.GetStringWidth and label:GetStringWidth() or 0
         if type(width) ~= "number" or width <= 0 then width = #L(entry.label) * 6 end
-        width = math.max(#list > 5 and 56 or 80, math.floor(width + (#list > 5 and 18 or 30)))
+        widths[index] = math.max(#list > 5 and 56 or 80, math.floor(width + (#list > 5 and 18 or 30)))
+        sum = sum + widths[index] + 4
+    end
+    -- own sets with long names: all a little narrower, so the last one stays in the window
+    local room = W - 32
+    for index, entry in ipairs(list) do
+        local btn = headerButton(index)
+        local width = widths[index]
+        if sum > room then
+            width = math.floor(width * room / sum)
+            local label = btn:GetFontString()
+            if label and label.SetWidth then label:SetWidth(width - 8) label:SetWordWrap(false) end
+        end
         btn:SetWidth(width)
         btn:ClearAllPoints()
         btn:SetPoint("TOPLEFT", U.window, "TOPLEFT", bx, -48)
@@ -927,6 +965,7 @@ local function renderChrome()
         redButton(btn, entry.on)
         btn:Show()
     end
+    for index = #list + 1, #(U.headerButtons or {}) do U.headerButtons[index]:Hide() end
     U.title:SetText(settings and L("Settings") or L(area and area.label or "ShamanPilot"))
     local level = SP.Number(SP.Call(UnitLevel, "player")) or 1
     local setName
@@ -1032,7 +1071,11 @@ local function frame()
         end
         tab:SetText(L(area.label))
         if not tab.fallback and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 0) end
-        tab:SetScript("OnClick", function() openSub(area.subs[1]) end)
+        tab:SetScript("OnClick", function()
+            -- the tab opens its page as it was; the totems start with the active set
+            if area.key == "totems" then U.set = nil end
+            SP.OpenWindow(area.subs[1][2])
+        end)
         tab.area = area.key
         U.tabs[index] = tab
     end
@@ -1077,7 +1120,7 @@ end
 -- the minimap button's menu: switch the bars on and off without the window
 local MENU = {
     { "compactBar", "Single totem bar" }, { "weaponBar", "Weapon and shield bar" }, { "showBar", "Totem list" }, { "barTotems", "Totems in the totem list" }, { "barWeapons", "Weapon and shield in the totem list" },
-    { "talentBar", "Skill bar (next talent)" }, { "enemyScan", "Enemy scan" }, { "radar", "Totem radar" }, { "lockBar", "Lock the totem bars" },
+    { "talentBar", "Skill bar (next talent)" }, { "enemyScan", "Enemy scan" }, { "radar", "Totem radar" }, { "swing", "Swing timer" }, { "lockBar", "Lock the totem bars" },
 }
 
 function SP.MinimapMenu(owner)
@@ -1105,6 +1148,12 @@ end
 function SP.CreateWindow()
     frame()
     minimapButton()
+end
+
+-- the totem page with the active set, not the one looked at last
+function SP.OpenTotems()
+    U.set = nil
+    SP.OpenWindow("totems")
 end
 
 function SP.OpenWindow(page)

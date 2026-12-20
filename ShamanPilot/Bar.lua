@@ -43,7 +43,13 @@ local function actionRow(name, height)
     button.time = label(button, 11)
     button.time:SetPoint("RIGHT", -6, 0)
     button:SetScript("OnEnter", function(self)
-        if not self.spell then return end
+        if not self.spell then
+            -- nothing learned yet: the row is too narrow for the whole text
+            SP.TooltipAt(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.name:GetText() or "")
+            GameTooltip:Show()
+            return
+        end
         SP.TooltipAt(self, "ANCHOR_RIGHT")
         GameTooltip:SetSpellByID(self.spell)
         if self.hint then GameTooltip:AddLine(self.hint, .6, .65, .7, true) end
@@ -110,6 +116,15 @@ end
 
 -- Put the chosen totems on page 1 of Blizzard's own multi-cast bar, which is
 -- what Call of the Elements drops.
+local called = {}
+
+-- the totem Call of the Elements drops in a slot: the one that was put there, not what the set says since
+function SP.CalledTotem(slot)
+    if called[slot] then return called[slot] end
+    local _, id = SP.ChosenTotem(slot)
+    return id
+end
+
 function SP.FillMultiCast()
     if type(SetMultiCastSpell) ~= "function" then return end
     for index = 1, 4 do
@@ -118,7 +133,12 @@ function SP.FillMultiCast()
             local slot = SP.Number(SP.Call(button.GetID, button))
             local _, id = SP.ChosenTotem(slot or 0)
             local action = SP.Number(SP.Call(button.CalculateAction, button))
-            if id and action then pcall(SetMultiCastSpell, action, id) end
+            if id and action then
+                -- writing a slot sends an event that fills the bars again: only when it is something new
+                local kind, there = SP.Call(GetActionInfo, action)
+                if kind ~= "spell" or SP.Number(there) ~= id then pcall(SetMultiCastSpell, action, id) end
+                called[slot] = id
+            end
         end
     end
 end
@@ -332,12 +352,7 @@ function SP.CreateBar()
     head:SetPoint("TOPRIGHT", -6, -4)
     head:SetHeight(16)
     head:RegisterForDrag("LeftButton")
-    head:SetScript("OnDragStart", function() if not SP.db.lockBar then bar:StartMoving() end end)
-    head:SetScript("OnDragStop", function()
-        bar:StopMovingOrSizing()
-        local point, _, relative, x, y = bar:GetPoint()
-        SP.db.barPosition = { point, relative, x, y }
-    end)
+    SP.DragBar(head, bar, "barPosition")
     head:SetScript("OnClick", function() SP.ToggleWindow() end)
     bar.head = head
     local title = label(head, 11, .5, .71, 1)
@@ -355,7 +370,7 @@ function SP.CreateBar()
         row:SetAttribute("type2", "pilot")
         SP.ShiftDrag(row, bar, "barPosition")
         row:HookScript("OnClick", function(_, button, down)
-            if button == "RightButton" and not down then SP.OpenWindow("totems") end
+            if button == "RightButton" and not down then SP.OpenTotems() end
         end)
         row.stripe = row:CreateTexture(nil, "BORDER")
         row.stripe:SetPoint("TOPLEFT", 1, -1)

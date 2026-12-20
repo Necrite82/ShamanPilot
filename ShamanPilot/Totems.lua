@@ -73,6 +73,8 @@ local placed = {}
 local dropped = {}
 local records = {}
 local recalled = 0
+local moved = -10
+local visit = 0 -- counts loading screens, so a check that was waiting does not outlive one
 
 -- How long a totem lasts: measured out of combat, else read from the spell's
 -- description ("Hält 5 Min. lang an", "Lasts 2 min"), else two minutes.
@@ -80,11 +82,17 @@ local function lasts(spell)
     local known = SP.db.totemDurations[spell]
     if known then return known end
     local text = SP.Text(Call(C_Spell and C_Spell.GetSpellDescription, spell)) or ""
-    local minutes = text:match("(%d+)%s*[Mm]in")
-    if minutes then return tonumber(minutes) * 60 end
-    local seconds = text:match("(%d+)%s*[Ss]e[ck]")
-    if seconds then return tonumber(seconds) end
-    return 120
+    -- "every 10 seconds ... Lasts 45 sec": the time that matters follows the word, or else stands last
+    local from = text:find("[Ll]asts") or text:find("[Hh]ält") or text:find("[Dd]ura")
+    local tail = from and text:sub(from) or ""
+    local function read(part, last)
+        local lead = last and ".*%f[%d]" or ""
+        local minutes = part:match(lead .. "(%d+)%s*[Mm]in")
+        if minutes then return tonumber(minutes) * 60 end
+        local seconds = part:match(lead .. "(%d+)%s*[Ss]e[ck]") or part:match(lead .. "(%d+)%s*s[%s%.,]")
+        return seconds and tonumber(seconds)
+    end
+    return read(tail) or read(text, true) or 120
 end
 
 SP.TotemLasts = lasts
@@ -94,6 +102,8 @@ SP.TotemLasts = lasts
 local function record(slot, spell)
     if not spell then return end
     records[slot] = { start = SP.Now(), duration = lasts(spell), spell = spell }
+    -- the end of the totem that stands now, not of the one it replaced in the fight
+    placed[slot] = SP.Now() + records[slot].duration
 end
 
 local function playerSpot()
@@ -111,8 +121,18 @@ function SP.TotemCast(spell)
     if spell == SP.CALL_OF_THE_ELEMENTS then
         for slot = 1, 4 do
             dropped[slot] = spot and { x = spot.x, y = spot.y, instance = spot.instance, any = true }
-            local _, id = SP.ChosenTotem(slot)
-            record(slot, id)
+            -- what lies on Blizzard's bar: a set chosen in combat is not there yet
+            record(slot, SP.CalledTotem(slot))
+        end
+        return
+    end
+    if spell == SP.TOTEMIC_CALL then
+        moved = SP.Now()
+        for slot = 1, 4 do
+            local old = dropped[slot]
+            if old and spot and SP.TotemState(slot).active then
+                dropped[slot] = { x = spot.x, y = spot.y, instance = spot.instance, any = old.any, reach = old.reach }
+            end
         end
         return
     end
@@ -146,7 +166,9 @@ function SP.TotemSpot(slot)
     if not spot or not SP.TotemState(slot).active then return end
     local reach = spot.reach
     if reach == nil and spot.any then
+        local own = records[slot]
         local entry, id = SP.ChosenTotem(slot)
+        if own and SP.TotemBySpell[own.spell] then entry, id = SP.TotemBySpell[own.spell], own.spell end
         reach = entry and SP.TotemReach(entry, id)
     end
     return spot, reach
@@ -240,6 +262,7 @@ function SP.TotemState(slot)
             if spell then
                 SP.db.totemDurations[spell] = duration
                 records[slot] = { start = start, duration = duration, spell = spell }
+                placed[slot] = start + duration
             end
         elseif not active then
             records[slot] = nil
@@ -271,7 +294,8 @@ end
 local clicked
 
 function SP.NoteClick(button)
-    if button and button.spell then clicked = { spell = button.spell, time = SP.Now() } end
+    local spell = button and (Number(Call(button.GetAttribute, button, "spell")) or button.spell)
+    if spell then clicked = { spell = spell, time = SP.Now() } end
 end
 
 function SP.RecentClick()
@@ -285,7 +309,8 @@ end
 -- every totem button reports its clicks
 function SP.WatchClicks(button)
     button:HookScript("OnClick", function(self, mouse, down)
-        if mouse == "LeftButton" and not down and not IsShiftKeyDown() then SP.NoteClick(self) end
+        -- "Keys" is a key binding, which may well contain Shift
+        if not down and (mouse == "Keys" or mouse == "LeftButton" and not IsShiftKeyDown()) then SP.NoteClick(self) end
     end)
 end
 
@@ -325,6 +350,11 @@ function SP.FollowTotem(slot, spell)
     end
 end
 
+-- they all go when you die: nobody destroyed them
+local function dead()
+    return Call(UnitIsDeadOrGhost, "player") == true
+end
+
 function SP.TotemChanged(slot)
     slot = Number(slot)
     if not slot or not SP.Elements[slot] then return end
@@ -340,11 +370,12 @@ function SP.TotemChanged(slot)
     -- new cast was seen. Only if it is still empty a moment later is the
     -- totem really gone: then forget its spot and, if it died early, warn.
     local spot = dropped[slot]
+    local here = visit
     C_Timer.After(.4, function()
-        if SP.TotemState(slot).active then return end
+        if here ~= visit or SP.TotemState(slot).active then return end
         if dropped[slot] == spot then dropped[slot] = nil end
         local now = SP.Now()
-        local early = before and before - now > 2 and now - recalled > 2
+        local early = before and before - now > 2 and now - recalled > 2 and not dead()
         if early and SP.TotemLost then SP.TotemLost(slot) end
         if early and SP.db.warnDestroyed then
             SP.WarnBar(string.format(L("%s totem destroyed"), SP.ElementName(slot)), slot)
@@ -359,15 +390,20 @@ function SP.SecretTotemChanged(slot)
     if not own then return end
     -- a change right after the cast is the new totem showing up, not a loss
     if SP.Now() - own.start < 1.5 then return end
+    -- Totemic Call moves them, they still stand
+    if SP.Now() - moved < 1.5 then return end
     local start = own.start
+    local here = visit
     C_Timer.After(.4, function()
+        if here ~= visit then return end
         local now = SP.Now()
         local current = records[slot]
         if not current or current.start ~= start then return end
         records[slot] = nil
         dropped[slot] = nil
+        placed[slot] = nil
         local left = start + current.duration - now
-        local early = left > 2 and now - recalled > 2
+        local early = left > 2 and now - recalled > 2 and not dead()
         if early and SP.TotemLost then SP.TotemLost(slot) end
         if early and SP.db.warnDestroyed then
             SP.WarnBar(string.format(L("%s totem destroyed"), SP.ElementName(slot)), slot)
@@ -392,6 +428,7 @@ function SP.TotemDebug()
 end
 
 function SP.ResetTotems()
+    visit = visit + 1
     wipe(records)
     wipe(placed)
     wipe(dropped)
