@@ -1,0 +1,12 @@
+<Bindings>
+	<Binding name="CLICK ShamanPilotKey2:LeftButton" header="SHAMANPILOT" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotKey1:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotKey3:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotKey4:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotBarDropAll:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotBarRecall:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotSetSwitch:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotSetSwitch:RightButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotweaponButton:LeftButton" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotshieldButton:LeftButton" category="ADDONS"></Binding>
+</Bindings>

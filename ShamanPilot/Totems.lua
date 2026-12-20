@@ -1,0 +1,398 @@
+local _, SP = ...
+local Call, Number, L = SP.Call, SP.Number, SP.L
+
+-- Solo, group and healing are always there; your own sets follow, up to
+-- eight in all (the single bar holds a button per set and element).
+SP.MAX_SETS = 8
+-- "No set" just follows you: each element drops the totem you placed last.
+local BUILT_IN = { { "solo", "Solo" }, { "group", "Group" }, { "heal", "Healing" }, { "free", "No set" } }
+SP.Sets = {}
+
+function SP.RebuildSets()
+    wipe(SP.Sets)
+    for _, entry in ipairs(BUILT_IN) do SP.Sets[#SP.Sets + 1] = entry end
+    for _, own in ipairs(SP.db and SP.db.customSets or {}) do
+        if #SP.Sets < SP.MAX_SETS then SP.Sets[#SP.Sets + 1] = { own.key, own.name, custom = true } end
+    end
+end
+SP.RebuildSets()
+
+function SP.SetName(entry)
+    if not entry then return "" end
+    return entry.custom and entry[2] or L(entry[2])
+end
+
+function SP.SetEntry(key)
+    for _, entry in ipairs(SP.Sets) do
+        if entry[1] == key then return entry end
+    end
+end
+
+-- a new set starts with the totems of the active set
+function SP.AddSet(name)
+    if #SP.Sets >= SP.MAX_SETS or not SP.Text(name) then return end
+    SP.db.nextSet = (SP.db.nextSet or 0) + 1
+    local key = "own" .. SP.db.nextSet
+    local start = {}
+    for _, slot in ipairs(SP.SlotOrder) do
+        local entry = SP.ChosenTotem(slot)
+        start[slot] = entry and entry.name
+    end
+    SP.db.sets[key] = start
+    table.insert(SP.db.customSets, { key = key, name = name })
+    SP.RebuildSets()
+    return key
+end
+
+function SP.RenameSet(key, name)
+    if not SP.Text(name) then return end
+    for _, own in ipairs(SP.db.customSets) do
+        if own.key == key then own.name = name end
+    end
+    SP.RebuildSets()
+end
+
+function SP.RemoveSet(key)
+    for index, own in ipairs(SP.db.customSets) do
+        if own.key == key then table.remove(SP.db.customSets, index) break end
+    end
+    SP.db.sets[key] = nil
+    if SP.db.activeSet == key then SP.db.activeSet = "solo" end
+    SP.RebuildSets()
+end
+
+-- What each set starts with. A totem the player does not know yet is
+-- replaced by the first one of that slot they do know.
+local defaults = {
+    solo = { [2] = "Stoneskin Totem", [1] = "Searing Totem", [3] = "Healing Stream Totem", [4] = "Windfury Totem" },
+    group = { [2] = "Strength of Earth Totem", [1] = "Flametongue Totem", [3] = "Mana Spring Totem", [4] = "Grace of Air Totem" },
+    heal = { [2] = "Tremor Totem", [1] = "Flametongue Totem", [3] = "Mana Spring Totem", [4] = "Grounding Totem" },
+}
+
+local placed = {}
+local dropped = {}
+local records = {}
+local recalled = 0
+
+-- How long a totem lasts: measured out of combat, else read from the spell's
+-- description ("Hält 5 Min. lang an", "Lasts 2 min"), else two minutes.
+local function lasts(spell)
+    local known = SP.db.totemDurations[spell]
+    if known then return known end
+    local text = SP.Text(Call(C_Spell and C_Spell.GetSpellDescription, spell)) or ""
+    local minutes = text:match("(%d+)%s*[Mm]in")
+    if minutes then return tonumber(minutes) * 60 end
+    local seconds = text:match("(%d+)%s*[Ss]e[ck]")
+    if seconds then return tonumber(seconds) end
+    return 120
+end
+
+SP.TotemLasts = lasts
+
+-- In combat the client keeps the totem times secret. ShamanPilot then runs
+-- its own clock from the moment the totem was cast.
+local function record(slot, spell)
+    if not spell then return end
+    records[slot] = { start = SP.Now(), duration = lasts(spell), spell = spell }
+end
+
+local function playerSpot()
+    local y, x, _, instance = SP.Call(UnitPosition, "player")
+    x, y, instance = SP.Number(x), SP.Number(y), SP.Number(instance)
+    if x and y and instance then return { x = x, y = y, instance = instance } end
+end
+
+-- UNIT_SPELLCAST_SUCCEEDED: remember where a totem went down. Call of the
+-- Elements drops all four at once.
+function SP.TotemCast(spell)
+    spell = SP.Number(spell)
+    if not spell then return end
+    local spot = playerSpot()
+    if spell == SP.CALL_OF_THE_ELEMENTS then
+        for slot = 1, 4 do
+            dropped[slot] = spot and { x = spot.x, y = spot.y, instance = spot.instance, any = true }
+            local _, id = SP.ChosenTotem(slot)
+            record(slot, id)
+        end
+        return
+    end
+    local slot = SP.TotemSlotBySpell[spell]
+    if slot then
+        record(slot, spell)
+        SP.FollowTotem(slot, spell)
+        dropped[slot] = spot
+        if spot then
+            for _, entry in ipairs(SP.TotemsFor(slot)) do
+                for _, rank in ipairs(entry.ranks) do
+                    if rank[1] == spell then spot.reach = SP.TotemReach(entry, spell) end
+                end
+            end
+        end
+    end
+end
+
+-- yards between you and a totem, if both positions are known
+function SP.TotemDistance(slot)
+    local spot = dropped[slot]
+    if not spot or not SP.TotemState(slot).active then return end
+    local here = playerSpot()
+    if not here or here.instance ~= spot.instance then return end
+    return math.sqrt((here.x - spot.x) ^ 2 + (here.y - spot.y) ^ 2), spot.reach
+end
+
+-- where a standing totem was dropped and how far it reaches
+function SP.TotemSpot(slot)
+    local spot = dropped[slot]
+    if not spot or not SP.TotemState(slot).active then return end
+    local reach = spot.reach
+    if reach == nil and spot.any then
+        local entry, id = SP.ChosenTotem(slot)
+        reach = entry and SP.TotemReach(entry, id)
+    end
+    return spot, reach
+end
+
+function SP.TotemOutOfRange(slot)
+    if not SP.db.warnRange then return false end
+    local distance = SP.TotemDistance(slot)
+    if not distance then return false end
+    local _, reach = SP.TotemSpot(slot)
+    return reach ~= nil and distance > reach
+end
+
+-- How often a totem does its work, in seconds (client data). Returns how far
+-- the current beat is, 0 to 1. It starts with the totem, so it is close, not exact.
+local BEATS = {
+    ["Tremor Totem"] = 4, ["Earthbind Totem"] = 3, ["Stoneclaw Totem"] = 2, ["Magma Totem"] = 2,
+    ["Healing Stream Totem"] = 2, ["Mana Spring Totem"] = 2, ["Mana Tide Totem"] = 3,
+    ["Poison Cleansing Totem"] = 5, ["Disease Cleansing Totem"] = 5,
+}
+
+function SP.TotemBeat(slot)
+    local own = records[slot]
+    local entry = own and SP.TotemBySpell[own.spell]
+    local beat = entry and BEATS[entry.name]
+    if not beat or own.start + own.duration <= SP.Now() then return end
+    return (SP.Now() - own.start) % beat / beat, beat
+end
+
+function SP.ActiveSet()
+    local set = SP.db.activeSet
+    for _, entry in ipairs(SP.Sets) do
+        if entry[1] == set then return set end
+    end
+    return "solo"
+end
+
+-- Each talent group (dual spec from level 40) keeps the set it used last
+-- and gets it back when you switch.
+local function specGroup()
+    return Number(Call(C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup))
+        or Number(Call(GetActiveTalentGroup)) or 1
+end
+
+function SP.RememberSetForSpec()
+    if SP.db.specSets then SP.db.setBySpec[specGroup()] = SP.ActiveSet() end
+end
+
+function SP.SpecChanged()
+    if not SP.db.specSets then return end
+    local group = specGroup()
+    local wanted = SP.db.setBySpec[group]
+    if not wanted or not SP.SetEntry(wanted) or wanted == SP.ActiveSet() then return end
+    SP.db.activeSet = wanted
+    SP.SettingsChanged()
+    SP.Print(string.format(L("Talent group %d: set \"%s\"."), group, SP.SetName(SP.SetEntry(wanted))))
+end
+
+function SP.SetTotemChoice(set, slot, name)
+    SP.db.sets[set] = SP.db.sets[set] or {}
+    SP.db.sets[set][slot] = name
+end
+
+-- the totem picked for a slot and the rank to cast, or nothing at all
+function SP.ChosenTotem(slot, set)
+    set = set or SP.ActiveSet()
+    local picked = SP.db.sets[set] and SP.db.sets[set][slot] or defaults[set] and defaults[set][slot]
+    local id = SP.BestSpell(picked)
+    if id then return SP.Entry(picked), id end
+    for _, entry in ipairs(SP.TotemsFor(slot)) do
+        local _, known = SP.KnownRank(entry)
+        if known and not entry.talent then return entry, known end
+    end
+    for _, entry in ipairs(SP.TotemsFor(slot)) do
+        local _, known = SP.KnownRank(entry)
+        if known then return entry, known end
+    end
+end
+
+-- Live state of one totem slot. Out of combat the client tells; in combat,
+-- when its answers are secret, ShamanPilot's own clock does.
+function SP.TotemState(slot)
+    local have, name, start, duration, icon, _, spell = Call(GetTotemInfo, slot)
+    local now = SP.Now()
+    if have ~= nil then
+        start, duration, spell = Number(start), Number(duration), Number(spell)
+        local active = have == true and name ~= nil and name ~= ""
+        local left
+        if active and start and duration and duration > 0 then
+            left = math.max(0, start + duration - now)
+            if spell then
+                SP.db.totemDurations[spell] = duration
+                records[slot] = { start = start, duration = duration, spell = spell }
+            end
+        elseif not active then
+            records[slot] = nil
+        end
+        return { active = active, name = name, icon = icon, left = left, duration = duration, spell = spell }
+    end
+    local own = records[slot]
+    if own and own.start + own.duration > now then
+        return { active = true, icon = SP.SpellIcon(own.spell), left = own.start + own.duration - now, duration = own.duration, own = true, spell = own.spell }
+    end
+    return { active = false, secret = true }
+end
+
+-- the duration object Blizzard hands out for secret timers, if any
+function SP.TotemDuration(slot)
+    if type(GetTotemDuration) ~= "function" then return end
+    local ok, duration = pcall(GetTotemDuration, slot)
+    if ok then return duration end
+end
+
+function SP.HasTotemItem(slot)
+    local count = Number(Call(C_Item and C_Item.GetItemCount, SP.Elements[slot].item))
+        or Number(Call(GetItemCount, SP.Elements[slot].item))
+    if count == nil then return true end
+    return count > 0
+end
+
+-- the totem button clicked last, for casts whose spell the client hides
+local clicked
+
+function SP.NoteClick(button)
+    if button and button.spell then clicked = { spell = button.spell, time = SP.Now() } end
+end
+
+function SP.RecentClick()
+    if clicked and SP.Now() - clicked.time < 1.5 then
+        local spell = clicked.spell
+        clicked = nil
+        return spell
+    end
+end
+
+-- every totem button reports its clicks
+function SP.WatchClicks(button)
+    button:HookScript("OnClick", function(self, mouse, down)
+        if mouse == "LeftButton" and not down and not IsShiftKeyDown() then SP.NoteClick(self) end
+    end)
+end
+
+function SP.NoteRecall()
+    recalled = SP.Now()
+    wipe(records)
+end
+
+-- PLAYER_TOTEM_UPDATE: a totem that vanishes long before its time ran out
+-- was killed. Returns the slot name to warn about.
+-- the totem entry that stands in a slot right now, if ShamanPilot can tell
+function SP.StandingTotem(slot, state)
+    state = state or SP.TotemState(slot)
+    if not state.active then return end
+    if state.spell and state.spell > 0 then
+        local entry = SP.TotemBySpell[state.spell]
+        if entry then return entry end
+    end
+    local name = SP.Text(state.name)
+    if not name then return end
+    for _, entry in ipairs(SP.TotemsFor(slot)) do
+        local shown = SP.DisplayName(entry)
+        if name == shown or name:sub(1, #shown) == shown then return entry end
+    end
+end
+
+-- "No set" remembers the totem you placed for each element
+function SP.FollowTotem(slot, spell)
+    local entry = SP.TotemBySpell[spell]
+    if not entry then return end
+    SP.db.sets.free = SP.db.sets.free or {}
+    if SP.db.sets.free[slot] == entry.name then return end
+    SP.db.sets.free[slot] = entry.name
+    if SP.ActiveSet() == "free" then
+        SP.UpdateBarActions()
+        SP.UpdateCompactActions()
+    end
+end
+
+function SP.TotemChanged(slot)
+    slot = Number(slot)
+    if not slot or not SP.Elements[slot] then return end
+    if Call(GetTotemInfo, slot) == nil then return SP.SecretTotemChanged(slot) end
+    local state = SP.TotemState(slot)
+    local before = placed[slot]
+    if state.active then
+        placed[slot] = state.left and (SP.Now() + state.left) or nil
+        return
+    end
+    placed[slot] = nil
+    -- Replacing a totem reports the slot empty for a moment, often after the
+    -- new cast was seen. Only if it is still empty a moment later is the
+    -- totem really gone: then forget its spot and, if it died early, warn.
+    local spot = dropped[slot]
+    C_Timer.After(.4, function()
+        if SP.TotemState(slot).active then return end
+        if dropped[slot] == spot then dropped[slot] = nil end
+        local now = SP.Now()
+        local early = before and before - now > 2 and now - recalled > 2
+        if early and SP.TotemLost then SP.TotemLost(slot) end
+        if early and SP.db.warnDestroyed then
+            SP.WarnBar(string.format(L("%s totem destroyed"), SP.ElementName(slot)), slot)
+        end
+    end)
+end
+
+-- In combat a change can be a new totem or a lost one. Wait a moment: a cast
+-- in between means a new totem, none means the old one is gone.
+function SP.SecretTotemChanged(slot)
+    local own = records[slot]
+    if not own then return end
+    -- a change right after the cast is the new totem showing up, not a loss
+    if SP.Now() - own.start < 1.5 then return end
+    local start = own.start
+    C_Timer.After(.4, function()
+        local now = SP.Now()
+        local current = records[slot]
+        if not current or current.start ~= start then return end
+        records[slot] = nil
+        dropped[slot] = nil
+        local left = start + current.duration - now
+        local early = left > 2 and now - recalled > 2
+        if early and SP.TotemLost then SP.TotemLost(slot) end
+        if early and SP.db.warnDestroyed then
+            SP.WarnBar(string.format(L("%s totem destroyed"), SP.ElementName(slot)), slot)
+        end
+        SP.RefreshBar()
+        SP.RefreshCompact()
+    end)
+end
+
+-- /spilot debug: what ShamanPilot knows about each totem
+function SP.TotemDebug()
+    local y, x, _, instance = Call(UnitPosition, "player")
+    SP.Print(string.format("pos %s / %s · map %s · combat %s", tostring(x), tostring(y), tostring(instance), tostring(SP.InCombat())))
+    for _, slot in ipairs(SP.SlotOrder) do
+        local state = SP.TotemState(slot)
+        local spot = dropped[slot]
+        local distance, reach = SP.TotemDistance(slot)
+        SP.Print(string.format("%s: active %s · left %s · own clock %s · drop spot %s · distance %s · reach %s · out %s",
+            SP.ElementName(slot), tostring(state.active), tostring(state.left and math.floor(state.left)), tostring(state.own == true),
+            tostring(spot ~= nil), tostring(distance and math.floor(distance)), tostring(reach or (spot and spot.reach)), tostring(SP.TotemOutOfRange(slot))))
+    end
+end
+
+function SP.ResetTotems()
+    wipe(records)
+    wipe(placed)
+    wipe(dropped)
+end

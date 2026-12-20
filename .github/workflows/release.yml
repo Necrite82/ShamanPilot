@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Publish to
+        type: choice
+        options: [GitHub and CurseForge, only GitHub, only CurseForge]
+        default: GitHub and CurseForge
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Lua and simulated Forever client
+        run: |
+          sudo apt-get update && sudo apt-get install -y lua5.1 lua5.4
+          for version in 5.1 5.4; do
+            find ShamanPilot tests -name '*.lua' -exec "luac$version" -p {} +
+            "lua$version" tests/run.lua
+          done
+      - name: Verify install archive
+        run: python3 tools/build.py --check
+      - name: Check release version
+        run: |
+          VERSION=$(sed -n 's/^## Version: *//p' ShamanPilot/ShamanPilot.toc | tr -d '\r')
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$GITHUB_REF_NAME" = "v$VERSION"
+          fi
+          test -f "docs/RELEASE_$VERSION.md"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Verify CurseForge settings
+        if: inputs.target != 'only GitHub'
+        env:
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+        run: python3 tools/upload_curseforge.py "v$VERSION" --dry-run
+      - name: Publish GitHub release
+        if: inputs.target != 'only CurseForge'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            echo "Keeping the existing GitHub release for $TAG"
+          else
+            gh release create "$TAG" "dist/ShamanPilot-$VERSION.zip" --target "$GITHUB_SHA" \
+              --title "ShamanPilot $VERSION" --notes-file "docs/RELEASE_$VERSION.md"
+          fi
+      - name: Upload to CurseForge
+        if: inputs.target != 'only GitHub'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+        run: python3 tools/upload_curseforge.py "v$VERSION"

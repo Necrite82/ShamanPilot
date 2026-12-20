@@ -1,0 +1,40 @@
+## Interface: 16001
+## Title: ShamanPilot
+## Notes: Totem bar with timers, totem sets, warnings, radar, best gear, totem quests and talent plan for WoW Forever.
+## Notes-esES: Barra de tótems con temporizadores, conjuntos de tótems, imbuir arma, análisis de enemigos, misiones de tótems y plan de talentos para WoW Forever.
+## Notes-esMX: Barra de tótems con temporizadores, conjuntos de tótems, imbuir arma, análisis de enemigos, misiones de tótems y plan de talentos para WoW Forever.
+## Notes-deDE: Totem-Leiste mit Timern, Totem-Sets, Warnungen, Radar, beste Ausrüstung, Totemquests und Talentplan für WoW Forever.
+## Version: 1.0.0
+## Author: Necrite82
+## IconTexture: Interface\AddOns\ShamanPilot\Media\ShamanPilot
+## AddonCompartmentFunc: ShamanPilot_Toggle
+## OptionalDeps: TomTom
+## SavedVariablesPerCharacter: ShamanPilotDB
+
+Locale.lua
+Locales\deDE.lua
+Locales\esES.lua
+Client.lua
+Data\Spells.lua
+Data\Quests.lua
+Data\Talents.lua
+Data\Enemies.lua
+Data\Gear.lua
+Spellbook.lua
+Totems.lua
+Alerts.lua
+Weapons.lua
+Quests.lua
+Trainer.lua
+Talents.lua
+Scan.lua
+AutoSet.lua
+Bar.lua
+Compact.lua
+WeaponBar.lua
+Radar.lua
+Balance.lua
+Gear.lua
+MapView.lua
+Window.lua
+Core.lua

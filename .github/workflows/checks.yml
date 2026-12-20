@@ -1,0 +1,17 @@
+name: ShamanPilot checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1 lua5.4
+      - name: Lua and simulated Forever client
+        run: |
+          for version in 5.1 5.4; do
+            find ShamanPilot tests -name '*.lua' -exec "luac$version" -p {} +
+            "lua$version" tests/run.lua
+          done
+      - run: python3 tools/build.py --check

@@ -1,0 +1,1061 @@
+-- Simulated client: load the real TOC and run the public entry points.
+local root = (arg and arg[1]) or "."
+local frames, methods = {}, {}
+local function noop() end
+local meta = { __index = function(_, key) return methods[key] or (key:match("^[A-Z]") and noop or nil) end }
+
+function CreateFrame(kind, name, parent, template)
+    local frame = setmetatable({ kind = kind, parent = parent, scripts = {}, shown = true, attributes = {}, template = template, hooks = {} }, meta)
+    frames[#frames + 1] = frame
+    if name then _G[name] = frame end
+    return frame
+end
+function methods:CreateFontString() local text = CreateFrame("FontString", nil, self) text.object = "FontString" return text end
+function methods:CreateTexture() return CreateFrame("Texture", nil, self) end
+function methods:HasScript(event) return event ~= "OnClick" or self.kind == "Button" or self.kind == "CheckButton" end
+function methods:SetScript(event, fn)
+    if not self:HasScript(event) then error(self.kind .. " has no " .. event .. " script") end
+    self.scripts[event] = fn
+    -- like the client: a new script replaces a secure wrap set before it
+    if self.wrapped then self.wrapped[event] = nil end
+end
+function methods:HookScript(event, fn) self.hooks[event] = fn end
+function methods:SetText(text) self.text = text end
+function methods:GetText() return self.text end
+function methods:SetTextColor(r, g, b) self.color = { r, g, b } end
+function methods:GetStringWidth() return #(self.text or "") * 6 end
+function methods:SetSize(w, h) self.width, self.height = w, h end
+function methods:SetWidth(w) self.width = w end
+function methods:SetHeight(h) self.height = h end
+function methods:GetWidth() return self.width or 680 end
+function methods:GetHeight() return self.height or 20 end
+function methods:SetShown(on) self.shown = on and true or false end
+function methods:Show() self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end
+function methods:Hide() self.shown = false end
+function methods:IsShown() return self.shown end
+function methods:SetAttribute(key, value)
+    self.attributes[key] = value
+    if self.hooks.OnAttributeChanged then self.hooks.OnAttributeChanged(self, key, value) end
+end
+function methods:GetAttribute(key) return self.attributes[key] end
+function methods:SetPoint(...) self.anchor = { ... } end
+function methods:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+function methods:SetChecked(on) self.checked = on end
+function methods:GetChecked() return self.checked end
+function methods:GetID() return self.id end
+function methods:SetScale(value) self.scale = value end
+function methods:GetScale() return self.scale or 1 end
+function methods:SetDesaturated(on) self.desaturated = on end
+function methods:SetTexture(file) self.file = file end
+function methods:CalculateAction() return 132 + self.id end
+function methods:RegisterEvent(event) self.events = self.events or {} self.events[event] = true end
+
+UIParent = CreateFrame("Frame")
+Minimap = CreateFrame("Frame")
+UISpecialFrames = {}
+SlashCmdList = {}
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+GameTooltip = CreateFrame("Frame")
+function GameTooltip_SetDefaultAnchor(tip) tip.corner = true end
+function methods:SetOwner(owner) self.owner = owner self.corner = nil end
+GameTooltip_Hide = noop
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) printed = text end }
+UIErrorsFrame = { AddMessage = function(_, text) errorText = text end }
+function tinsert(list, value) table.insert(list, value) end
+function wipe(list) for key in pairs(list) do list[key] = nil end return list end
+function strtrim(text) return (text:gsub("^%s+", ""):gsub("%s+$", "")) end
+function GetLocale() return "deDE" end
+function IsShiftKeyDown() return shiftDown end
+local sounds = 0
+function PlaySound() sounds = sounds + 1 end
+local specGroupNow = 1
+C_SpecializationInfo = { GetActiveSpecGroup = function() return specGroupNow end }
+local merchant = {}
+function GetMerchantNumItems() return #merchant end
+function GetMerchantItemID(index) return merchant[index] end
+local targetGUID
+function UnitGUID(unit) if unit == "target" then return targetGUID end end
+function UnitCanAttack() return targetGUID ~= nil end
+function UnitName(unit) if unit == "target" and targetGUID then return "Mutanus" end end
+function GetRealZoneText(map) return "Zone" .. map end
+function SecureHandlerSetFrameRef(frame, name, ref) frame.refs = frame.refs or {} frame.refs[name] = ref end
+function SecureHandlerWrapScript(frame, script, header, pre) frame.wrapped = frame.wrapped or {} frame.wrapped[script] = { header = header, pre = pre } end
+local px, py = 100, 200
+function UnitPosition() return py, px, 0, 1 end
+
+local now, level, combat = 1000, 24, false
+local known, completed, inlog, totems, bags = {}, {}, {}, {}, { [5175] = 1, [5176] = 1, [5177] = 0, [5178] = 1, [17030] = 3 }
+local trainer = {}
+function GetTime() return now end
+function UnitClass() return "Schamane", "SHAMAN" end
+function UnitLevel() return level end
+function UnitRace() return "Orc", "Orc", 2 end
+function UnitFactionGroup() return "Horde" end
+function InCombatLockdown() return combat end
+C_Timer = { After = function(_, fn) fn() end }
+C_AddOns = { GetAddOnMetadata = function() return "1.0.0" end }
+C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
+C_Spell = {
+    GetSpellName = function(id) return "Spell" .. id end,
+    GetSpellTexture = function() return 1 end,
+    GetSpellSubtext = function(id) return "Rang" .. id end,
+    GetSpellDescription = function(id) if id == 8071 then return "Gruppenmitglieder innerhalb von 30 Metern" end end,
+    GetSpellCooldown = function() return { startTime = now - 10, duration = 3600 } end,
+}
+C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
+local shieldAura, aurasHidden = { id = 905, applications = 3, left = 400 }, false
+C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
+    if aurasHidden then return nil end
+    if shieldAura and id == shieldAura.id then return { applications = shieldAura.applications, expirationTime = now + shieldAura.left } end
+end }
+C_Secrets = { ShouldSpellAuraBeSecret = function() return aurasHidden end }
+local imbueLeft = 600000
+function GetWeaponEnchantInfo() if imbueLeft then return true, imbueLeft, 0, 5, false end return false end
+function GetInventoryItemLink(_, slot) if slot == 16 then return "weapon" end end
+local resting = false
+function IsResting() return resting end
+C_QuestLog = {
+    IsQuestFlaggedCompleted = function(id) return completed[id] == true end,
+    GetLogIndexForQuestID = function(id) return inlog[id] end,
+    GetTitleForQuestID = function(id) return "Quest" .. id end,
+}
+C_Map = { GetMapInfo = function(id) return { name = "Map" .. id } end, SetUserWaypoint = function(point) waypoint = point end }
+UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
+function GetTotemInfo(slot)
+    local t = totems[slot]
+    if not t then return false, "", 0, 0, 0 end
+    return true, t.name, t.start, t.duration, 1
+end
+function SetMultiCastSpell(action, id) multicast = multicast or {} multicast[action] = id end
+function GetNumTrainerServices() return #trainer end
+function GetTrainerServiceInfo(i) return trainer[i][1], trainer[i][2] end
+function GetTrainerServiceCost(i) return trainer[i][3] end
+for i = 1, 4 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = ({ 2, 1, 3, 4 })[i] end
+MultiCastActionBarFrame = CreateFrame("Frame", nil, UIParent)
+function methods:SetParent(parent) self.parent = parent end
+function methods:GetParent() return self.parent end
+-- animations: only the calls the client really has
+local function strict(allowed)
+    local object = {}
+    return setmetatable(object, { __index = function(_, key)
+        if allowed[key] then return allowed[key] end
+        error("no such animation method: " .. tostring(key), 2)
+    end })
+end
+function methods:CreateAnimationGroup()
+    local group
+    group = strict({
+        CreateAnimation = function() return strict({ SetFromAlpha = noop, SetToAlpha = noop, SetDuration = noop }) end,
+        SetLooping = noop, SetScript = noop, Stop = noop, Play = function() group.played = true end,
+    })
+    return group
+end
+function methods:SetBlendMode() end
+function methods:CreateMaskTexture() return CreateFrame("MaskTexture", nil, self) end
+function methods:IsMouseOver() return false end
+function methods:GetStringHeight() return 14 end
+function methods:IsVisible() return self.shown ~= false and (not self.parent or not self.parent.IsVisible or self.parent:IsVisible()) end
+
+local SP = {}
+local function load(file)
+    local chunk = assert(loadfile(root .. "/ShamanPilot/" .. file:gsub("\\", "/")))
+    chunk("ShamanPilot", SP)
+end
+local toc = assert(io.open(root .. "/ShamanPilot/ShamanPilot.toc"))
+for line in toc:lines() do
+    line = line:gsub("\r", "")
+    if line ~= "" and not line:match("^#") then load(line) end
+end
+toc:close()
+
+local failures = 0
+local function check(cond, text)
+    if not cond then failures = failures + 1 print("FAIL " .. text) end
+end
+
+-- data sanity
+check(#SP.Spells > 40, "spell data loaded")
+local totemCount = 0
+for _, entry in ipairs(SP.Spells) do
+    if entry.kind == "totem" then totemCount = totemCount + 1 check(entry.slot and entry.slot >= 1 and entry.slot <= 4, entry.name .. " has a slot") end
+    for index = 2, #entry.ranks do check(entry.ranks[index][2] >= entry.ranks[index - 1][2], entry.name .. " ranks ordered") end
+end
+check(totemCount >= 20, "totems found")
+check(#SP.TotemQuests >= 8, "totem quests loaded")
+
+-- level 24 orc: earth and fire quests done, water started
+local function learn(name, upto)
+    local entry = SP.Entry(name)
+    for _, rank in ipairs(entry.ranks) do if rank[2] <= upto then known[rank[1]] = true end end
+end
+for _, name in ipairs({ "Stoneskin Totem", "Searing Totem", "Healing Stream Totem", "Earthbind Totem", "Stoneclaw Totem",
+    "Rockbiter Weapon", "Flametongue Weapon", "Lightning Shield", "Lightning Bolt", "Healing Wave", "Earth Shock",
+    "Strength of Earth Totem", "Frost Resistance Totem", "Call of the Elements", "Totemic Recall" }) do learn(name, 22) end
+for _, id in ipairs({ 1516, 1517, 1518, 2984, 1524, 1525, 1526, 1527, 2986 }) do completed[id] = true end
+inlog[1530] = 4
+
+PLAYER_LOGIN = true
+_G.ShamanPilotDB = nil
+local core
+for _, frame in ipairs(frames) do if frame.events and frame.events.PLAYER_LOGIN then core = frame end end
+core.scripts.OnEvent(core, "PLAYER_LOGIN")
+check(SP.db and SP.db.showBar == true, "settings created")
+
+-- totem choices: Windfury not learned, the air slot stays empty
+local entry, id = SP.ChosenTotem(2)
+check(entry and entry.name == "Stoneskin Totem" and id == 8154, "solo earth is Stoneskin rank 2")
+check(SP.ChosenTotem(4) == nil, "no air totem known")
+check(ShamanPilotTotem2:GetAttribute("spell") == 8154, "earth button casts the chosen rank")
+check(ShamanPilotDropAll:GetAttribute("spell") == SP.CALL_OF_THE_ELEMENTS, "drop all uses Call of the Elements")
+check(multicast and multicast[134] == 8154, "multicast page 1 earth filled")
+SP.db.activeSet = "group"
+SP.SettingsChanged()
+entry = SP.ChosenTotem(2)
+check(entry.name == "Strength of Earth Totem", "group set uses Strength of Earth")
+entry = SP.ChosenTotem(1)
+check(entry.name == "Searing Totem", "group fire falls back to a known totem")
+known[8181] = true
+SP.SetTotemChoice("group", 1, "Frost Resistance Totem")
+check(SP.ChosenTotem(1).name == "Frost Resistance Totem", "picked totem is used")
+
+-- without Call of the Elements the button casts in sequence
+known[SP.CALL_OF_THE_ELEMENTS] = nil
+SP.UpdateBarActions()
+check(ShamanPilotDropAll:GetAttribute("type") == "macro" and ShamanPilotDropAll:GetAttribute("macrotext"):find("castsequence"), "fallback castsequence")
+known[SP.CALL_OF_THE_ELEMENTS] = true
+
+-- combat: attribute changes wait
+combat = true
+SP.SetTotemChoice("group", 2, "Stoneskin Totem")
+SP.SettingsChanged()
+check(SP.ActionsPending(), "changes wait for combat end")
+check(ShamanPilotTotem2:GetAttribute("spell") ~= 8154, "earth button not changed in combat")
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(ShamanPilotTotem2:GetAttribute("spell") == 8154, "earth button updated after combat")
+
+-- timers and destroyed warnings
+totems[2] = { name = "Totem der Steinhaut", start = now - 20, duration = 120 }
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+SP.RefreshBar()
+check(ShamanPilotTotem2.time.text == "1:40", "earth timer 1:40, got " .. tostring(ShamanPilotTotem2.time.text))
+check(ShamanPilotTotem3.hint and ShamanPilotTotem3.hint:find("fehlt"), "missing water totem item noticed")
+totems[2] = nil
+now = now + 5
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+check(errorText == "Erde-Totem zerstört", "destroyed warning, got " .. tostring(errorText))
+errorText = nil
+totems[1] = { name = "Totem der Verbrennung", start = now - 10, duration = 30 }
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 1)
+now = now + 25
+totems[1] = nil
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 1)
+check(errorText == nil, "expired totem does not warn")
+totems[3] = { name = "x", start = now, duration = 60 }
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 3)
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", SP.TOTEMIC_RECALL)
+totems[3] = nil
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 3)
+check(errorText == nil, "recall does not warn")
+
+-- weapon, shield, ankh
+check(ShamanPilotImbue.time.text == "10:00", "imbue time, got " .. tostring(ShamanPilotImbue.time.text))
+check(ShamanPilotShield.time.text == "3 Ladungen", "shield charges")
+
+-- quests
+local progress = SP.QuestProgress()
+check(#progress == 4, "four elements")
+check(progress[1].slot == 2 and progress[1].state == "done", "earth done")
+check(progress[2].state == "done", "fire done")
+check(progress[3].state == "active", "water active")
+check(progress[4].state == "locked", "air locked at 24")
+
+-- trainer
+trainer = { { "Spell8155", "Rang8155", 4000 }, { "Spell8046", "Rang8046", 4400 } }
+core.scripts.OnEvent(core, "TRAINER_SHOW")
+local now_, soon, total, missing = SP.TrainerList(4)
+local names = {}
+for _, line in ipairs(now_) do names[line.entry.name] = line end
+check(names["Stoneskin Totem"] and names["Stoneskin Totem"].id == 8155 and names["Stoneskin Totem"].cost == 4000, "Stoneskin rank 3 learnable with cost")
+check(names["Mana Tide Totem"] == nil, "talent totem not offered")
+check(total >= 8400 and missing, "total and missing costs")
+check(#soon > 0, "upcoming ranks")
+
+-- window renders all pages
+SP.OpenWindow("totems")
+SP.OpenWindow("quests")
+SP.OpenWindow("trainer")
+SP.OpenWindow("weapons")
+SP.OpenWindow("settings")
+check(ShamanPilotMinimap ~= nil, "minimap button made")
+SP.db.barWeapons = false
+SP.SettingsChanged()
+check(ShamanPilotImbue.shown == false, "weapon line hidden by setting")
+SP.db.barWeapons = true
+SP.db.barScale = 1.25
+SP.SettingsChanged()
+check(ShamanPilotBar.scale == 1.25, "bar scale applied")
+SlashCmdList.SHAMANPILOT("settings")
+check(ShamanPilotWindow.shown, "settings open by slash")
+bags[17058] = 4
+known[546] = true
+SP.UpdateBarActions()
+local reagents = SP.KnownReagents()
+check(#reagents == 1 and reagents[1].item == 17058 and reagents[1].count == 4, "fish oil counted once Water Walking is known")
+SP.ShowMap("Ruf der Erde", { { map = 1412, x = .4, y = .5, title = "Ruf der Erde" } })
+check(SP.MapShown(), "map window opens")
+check(not SP.ShowMap("x", { { map = 1412, x = 0, y = 0 } }), "no map without a position")
+ShamanPilotWindow:Hide()
+SlashCmdList.SHAMANPILOT("bar")
+check(SP.db.showBar == false and ShamanPilotBar.shown == false, "bar hidden by slash")
+SlashCmdList.SHAMANPILOT("bar")
+check(ShamanPilotBar.shown == true, "bar shown again")
+
+-- secrets in combat
+issecretvalue = function(value) return value == "secret" end
+totems[4] = { name = "secret", start = "secret", duration = "secret" }
+local state = SP.TotemState(4)
+check(state.left == nil, "secret timer is not used")
+issecretvalue = nil
+
+-- single totem bar
+check(ShamanPilotTotemBar ~= nil, "single bar made")
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+check(ShamanPilotSlot2Set1.shown and not ShamanPilotSlot2Set2.shown, "solo buttons shown")
+check(ShamanPilotSlot2Set1:GetAttribute("spell") ~= nil, "solo earth button has a spell")
+ShamanPilotSetSwitch:SetAttribute("set", 2)
+check(SP.db.activeSet == "group", "switch changes the active set")
+-- range
+totems[2] = { name = "Totem", start = now, duration = 120 }
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 8071)
+check(not SP.TotemOutOfRange(2), "in range at the drop spot")
+px = px + 25
+check(not SP.TotemOutOfRange(2), "Stoneskin still in range at 25 yards (30 in Forever)")
+px = px + 10
+check(SP.TotemOutOfRange(2), "out of range 35 yards away")
+SP.RefreshCompact()
+check(ShamanPilotSlot2Set1.range.shown, "red overlay shown")
+px = px - 35
+SP.RefreshCompact()
+check(not ShamanPilotSlot2Set1.range.shown, "red overlay gone again")
+
+-- fold-outs
+SP.UpdateCompactActions()
+check(ShamanPilotFlyout2.count >= 4 and ShamanPilotFlyout2Totem1:GetAttribute("spell") ~= nil, "earth fold-out filled with known totems")
+check(ShamanPilotSlot2Set1.wrapped and ShamanPilotSlot2Set1.wrapped.OnClick.header == ShamanPilotFlyout2, "right click wired to the fold-out")
+SP.db.flyoutDirection = "down"
+SP.SettingsChanged()
+check(ShamanPilotFlyout2.anchor[1] == "TOP", "fold-out opens downwards")
+-- vertical bars open to the side
+SP.db.barOrientation = "vertical"
+SP.db.flyoutDirection = "left"
+SP.SettingsChanged()
+check(ShamanPilotTotemBar.width == 36 and ShamanPilotTotemBar.height > 36 * 7, "vertical bar is one button wide")
+check(ShamanPilotSlot2Set1.anchor[1] == "TOPLEFT", "buttons stacked from the top")
+check(ShamanPilotFlyout2.anchor[1] == "RIGHT" and ShamanPilotFlyout2.anchor[3] == "LEFT", "fold-out opens to the left")
+check(ShamanPilotFoldweapon.anchor[1] == "RIGHT", "weapon fold-out opens to the left too")
+SP.db.flyoutDirection = "up"
+SP.SettingsChanged()
+check(ShamanPilotFlyout2.anchor[1] == "LEFT", "up on a vertical bar falls back to the right")
+SP.db.barOrientation = "horizontal"
+SP.db.flyoutDirection = "down"
+SP.SettingsChanged()
+check(ShamanPilotTotemBar.height < 60 and ShamanPilotFlyout2.anchor[1] == "TOP", "horizontal again, opening down")
+check(ShamanPilotSlot2Set1.wrapped.OnEnter and ShamanPilotSlot2Set1.wrapped.OnLeave, "hover wired on the element")
+check(ShamanPilotFlyout2Totem1.wrapped.OnLeave and ShamanPilotFoldweapon1.wrapped.OnLeave, "leaving a fold-out totem closes it")
+-- Blizzard only runs a wrapped OnLeave after a wrapped OnEnter on the same frame
+for _, name in ipairs({ "ShamanPilotFlyout2Totem1", "ShamanPilotFoldweapon1", "ShamanPilotSlot2Set1", "ShamanPilotweaponButton" }) do
+    local frame = _G[name]
+    check(not frame.wrapped.OnLeave or frame.wrapped.OnEnter, name .. " has OnEnter wrapped with its OnLeave")
+end
+check(ShamanPilotFlyout2:GetAttribute("hover") == false and ShamanPilotFlyout2:GetAttribute("_onleave") ~= nil, "click mode by default")
+SP.db.flyoutHover = true
+SP.SettingsChanged()
+check(ShamanPilotFlyout2:GetAttribute("hover") == true and ShamanPilotFoldweapon:GetAttribute("hover") == true, "hover mode for both bars")
+SP.db.flyoutHover = false
+SP.SettingsChanged()
+
+-- totem rows in the list can go, the list keeps weapon and shield
+SP.db.barTotems = false
+SP.SettingsChanged()
+check(not ShamanPilotTotem2.shown and not ShamanPilotDropAll.shown, "totem rows hidden in the list")
+check(ShamanPilotImbue.anchor[2] == ShamanPilotBar.head, "weapon line moves up under the title")
+SP.db.barTotems = true
+SP.SettingsChanged()
+check(ShamanPilotTotem2.shown, "totem rows back")
+-- shift drag moves the bar, a plain drag does not
+check(ShamanPilotSlot2Set1:GetAttribute("shift-type1") == "pilot", "shift click does not cast")
+SP.db.lockBar = false
+ShamanPilotSlot2Set1.scripts.OnDragStart()
+check(not ShamanPilotTotemBar.moving, "plain drag does not move")
+shiftDown = true
+ShamanPilotSlot2Set1.scripts.OnDragStart()
+check(ShamanPilotTotemBar.moving, "shift drag moves the bar")
+ShamanPilotSlot2Set1.scripts.OnDragStop()
+check(type(SP.db.compactPosition) == "table", "new position saved")
+shiftDown = false
+
+-- own sets
+SP.db.activeSet = "solo"
+local own = SP.AddSet("Ärger AoE")
+check(own and #SP.Sets == 5 and SP.SetEntry(own).custom, "own set added")
+check(SP.ChosenTotem(2, own) ~= nil, "own set starts with the active set's totems")
+SP.SetTotemChoice(own, 2, "Earthbind Totem")
+SP.db.activeSet = own
+SP.SettingsChanged()
+check(ShamanPilotSetSwitch:GetAttribute("count") == 5 and ShamanPilotSetSwitch:GetAttribute("set") == 5, "switch knows five sets")
+check(ShamanPilotSlot2Set5.shown and ShamanPilotSlot2Set5:GetAttribute("spell") == 2484, "own set button casts Earthbind")
+check(ShamanPilotSetSwitch.label.text == "Ä", "first letter with umlaut: " .. tostring(ShamanPilotSetSwitch.label.text))
+SP.RenameSet(own, "Boss")
+check(SP.SetName(SP.SetEntry(own)) == "Boss", "renamed")
+SP.OpenWindow("totems")
+SP.RemoveSet(own)
+SP.SettingsChanged()
+check(#SP.Sets == 4 and SP.db.activeSet == "solo" and not ShamanPilotSlot2Set5.shown, "own set removed, back to solo")
+for i = 1, 6 do SP.AddSet("Set" .. i) end
+check(#SP.Sets == SP.MAX_SETS, "no more than " .. SP.MAX_SETS .. " sets")
+while #SP.db.customSets > 0 do SP.RemoveSet(SP.db.customSets[1].key) end
+SP.SettingsChanged()
+
+-- enemy scan
+check(SP.Enemies[3654] and SP.Enemies[3654][1]:find("f"), "Mutanus casts fear")
+known[8143] = true
+targetGUID = "Creature-0-0-0-0-3654-0000000001"
+core.scripts.OnEvent(core, "PLAYER_TARGET_CHANGED")
+check(ShamanPilotScan.shown and ShamanPilotScan.body.text:find("Erdstoß") == nil and ShamanPilotScan.body.text:find("Furcht"), "scan hint shows fear advice: " .. tostring(ShamanPilotScan.body.text))
+local advice = SP.EnemyAdvice(3654)
+local tremor
+for _, line in ipairs(advice.lines) do if line.entry.name == "Tremor Totem" then tremor = line end end
+check(tremor and tremor.used and tremor.slot == 2, "Tremor recommended for earth")
+SP.db.activeSet = "solo"
+check(SP.ApplyEnemySet(3654, "Mutanus"), "enemy set applied")
+check(SP.ActiveSet() == "scan" and SP.ChosenTotem(2).name == "Tremor Totem", "enemy set active with Tremor")
+check(SP.ChosenTotem(1).name == SP.ChosenTotem(1, "solo").name, "other slots keep the solo totems")
+SP.OpenWindow("enemies")
+targetGUID = "Creature-0-0-0-0-99999999-0000000001"
+core.scripts.OnEvent(core, "PLAYER_TARGET_CHANGED")
+check(ShamanPilotScan.shown and ShamanPilotScan.body.text == "Nichts Besonderes, dein Set passt.", "plain enemy still gets a short hint")
+targetGUID = nil
+core.scripts.OnEvent(core, "PLAYER_TARGET_CHANGED")
+check(not ShamanPilotScan.shown, "hint hidden without a target")
+SP.RemoveSet("scan")
+SP.SettingsChanged()
+check(#SP.Dungeons > 20, "dungeons loaded")
+
+-- a small bar keeps its handle and corner grabbable
+SP.db.compactScale = .6
+SP.UpdateCompactActions()
+check(ShamanPilotTotemBar.head.height > 26 and ShamanPilotTotemBar.grip.width > 19, "handle and corner grow when the bar shrinks")
+SP.db.compactScale = 1
+SP.UpdateCompactActions()
+check(ShamanPilotTotemBar.head.height == 16, "normal size again")
+
+-- weapon and shield bar
+check(ShamanPilotWeaponBar ~= nil and ShamanPilotweaponButton:GetAttribute("spell") ~= nil, "weapon button casts the chosen imbue")
+check(ShamanPilotFoldweapon.count == 2, "fold-out lists the two known imbues, got " .. tostring(ShamanPilotFoldweapon.count))
+local pick = ShamanPilotFoldweapon1.entry.name == "Flametongue Weapon" and ShamanPilotFoldweapon1 or ShamanPilotFoldweapon2
+pick.hooks.OnClick(pick, "LeftButton", false)
+check(SP.db.imbue == "Flametongue Weapon", "pick from the fold-out becomes the choice")
+check(ShamanPilotshieldButton:GetAttribute("spell") ~= nil, "shield button casts Lightning Shield")
+local savedLS = {}
+for _, rank in ipairs(SP.Entry("Lightning Shield").ranks) do savedLS[rank[1]] = known[rank[1]] known[rank[1]] = nil end
+SP.UpdateWeaponActions()
+check(ShamanPilotshieldButton.spell == 324 and ShamanPilotshieldButton.icon.desaturated ~= false and ShamanPilotshieldButton:GetAttribute("type") == nil, "unknown shield shows Lightning Shield greyed")
+for id, value in pairs(savedLS) do known[id] = value end
+SP.UpdateWeaponActions()
+SP.db.weaponBar = false
+SP.SettingsChanged()
+check(not ShamanPilotWeaponBar.shown, "weapon bar can be hidden")
+SP.db.weaponBar = true
+SP.SettingsChanged()
+
+-- out of combat: replacing a totem reports the slot empty for a moment
+local delayed = {}
+local realAfter = C_Timer.After
+C_Timer.After = function(_, fn) delayed[#delayed + 1] = fn end
+totems[2] = { name = "Totem", start = now, duration = 120 }
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 8071)
+local keep = totems[2]
+totems[2] = nil
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+totems[2] = keep
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+for _, fn in ipairs(delayed) do fn() end
+C_Timer.After = realAfter
+px = px + 35
+check(SP.TotemOutOfRange(2), "drop spot survives the short empty report, red out of combat")
+check(errorText == nil, "replacing a totem is no destroyed warning: " .. tostring(errorText))
+px = px - 35
+totems[2] = nil
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+
+-- in combat the totem times are secret: the own clock keeps running
+issecretvalue = function(value) return value == "secret" end
+totems[1] = { name = "secret", start = "secret", duration = "secret" }
+local secretInfo = GetTotemInfo
+GetTotemInfo = function(slot) if slot == 1 then return "secret", "secret", "secret", "secret", "secret" end return secretInfo(slot) end
+known[3599] = true
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 3599)
+local fire = SP.TotemState(1)
+check(fire.active and fire.left and fire.left > 100, "own clock runs for a totem cast in combat")
+now = now + 30
+SP.RefreshCompact()
+check(ShamanPilotSlot1Set2.time.text ~= "" and ShamanPilotSlot1Set2.time.text ~= nil, "timer shown in combat: " .. tostring(ShamanPilotSlot1Set2.time.text))
+-- cast spell hidden too: the clicked button tells
+ShamanPilotSlot1Set2.spell = 3599
+ShamanPilotSlot1Set2.hooks.OnClick(ShamanPilotSlot1Set2, "LeftButton", false)
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", "secret")
+check(SP.TotemState(1).left > 110, "clicked button restarts the clock when the spell is hidden")
+-- the change that comes with the new totem is no loss
+errorText = nil
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 3599)
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 1)
+check(SP.TotemState(1).active and errorText == nil, "fresh totem in combat is not reported destroyed: " .. tostring(errorText))
+now = now + 5
+-- totem lost in combat: after a short wait it is gone and warned
+errorText = nil
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 1)
+check(not SP.TotemState(1).active and errorText == "Feuer-Totem zerstört", "lost totem noticed in combat: " .. tostring(errorText))
+GetTotemInfo = secretInfo
+issecretvalue = nil
+totems[1] = nil
+
+-- key bindings follow the active set
+SP.db.activeSet = "group"
+SP.SettingsChanged()
+check(ShamanPilotKey2:GetAttribute("type") == "click" and ShamanPilotKey2:GetAttribute("clickbutton") == ShamanPilotSlot2Set2, "earth key clicks the group set button")
+check(BINDING_NAME_CLICK == nil and _G["BINDING_NAME_CLICK ShamanPilotKey2:LeftButton"] == "Erdtotem legen", "binding name translated")
+
+-- warnings make a sound, once
+local before = sounds
+SP.RangeSeen(3, true)
+SP.RangeSeen(3, true)
+check(sounds == before + 1, "range sound once")
+check(ShamanPilotSlot3Set2.blink and ShamanPilotSlot3Set2.blink.played, "the water button of the active set blinks")
+SP.RangeSeen(3, false)
+
+-- the big warnings: a tick of the watcher after some seconds
+local function pass(seconds)
+    now = now + (seconds or 1)
+    ShamanPilotWatch.scripts.OnUpdate(ShamanPilotWatch, 1)
+    ShamanPilotNotices.scripts.OnUpdate(ShamanPilotNotices, 1)
+end
+local function notice(key) return SP.ActiveNotice(key) end
+pass(20)
+check(not notice("weapon") and not notice("shield"), "all fine, no warning")
+before = sounds
+imbueLeft = 30000
+pass() pass()
+check(sounds == before + 1 and notice("weapon") and notice("weapon").title == "Waffenzauber läuft aus", "imbue warned once")
+imbueLeft = nil
+pass(6)
+check(notice("weapon") and notice("weapon").level == "gone" and ShamanPilotNotice_weapon.shown, "imbue gone warned")
+pass(9)
+check(not notice("weapon") and not ShamanPilotNotices.shown, "out of combat the warning leaves again")
+combat = true
+pass()
+check(notice("weapon") and notice("weapon").keep, "a fight without imbue warns")
+pass(60)
+check(notice("weapon"), "and stays up during the fight")
+imbueLeft = 600000
+pass()
+check(not notice("weapon"), "renewed: warning gone at once")
+
+-- shield: last charge shown without sound, gone with sound
+before = sounds
+shieldAura.applications = 1
+pass(6)
+check(notice("shield") and notice("shield").sub == "Letzte Ladung" and sounds == before, "last charge shown silently")
+shieldAura = nil
+pass(6)
+check(notice("shield") and notice("shield").level == "gone" and notice("shield").keep and sounds == before + 1, "shield gone warned with a sound")
+check(notice("shield").title:find("ist weg!", 1, true), "shield title, got " .. tostring(notice("shield").title))
+SP.RefreshBar()
+shieldAura = { id = 905, applications = 3, left = 600 }
+pass()
+check(not notice("shield"), "shield back, warning gone")
+
+-- buffs hidden in combat: counted from the hits, no false alarm
+aurasHidden = true
+known[905] = true
+pass(5)
+check(SP.ShieldState() and SP.ShieldState().charges == 3 and not notice("shield"), "hidden buffs are no missing shield")
+local function struck() core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "WOUND", "", 10, 1) end
+struck() struck()
+check(SP.ShieldState().charges == 2, "one charge per 3.5 s")
+now = now + 4 struck()
+pass()
+check(notice("shield") and notice("shield").level == "low", "last counted charge warns")
+now = now + 4
+core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "MISS", "", 0, 1)
+check(SP.ShieldState(), "a miss burns no charge")
+struck()
+pass()
+check(not SP.ShieldState() and notice("shield").level == "gone", "counted down to nothing")
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 905)
+pass()
+check(SP.ShieldState().charges == 3 and not notice("shield"), "recast fills it up")
+aurasHidden = false
+combat = false
+pass()
+
+-- a city stays quiet
+resting = true
+shieldAura = nil
+pass(6)
+check(not notice("shield"), "no warning in a city")
+resting = false
+shieldAura = { id = 905, applications = 3, left = 600 }
+pass()
+
+-- reagents: tiles and warnings while they are used up
+bags[17058] = 6
+core.scripts.OnEvent(core, "BAG_UPDATE_DELAYED")
+check(not notice("item17058"), "stocking up does not warn")
+bags[17058] = 4
+core.scripts.OnEvent(core, "BAG_UPDATE_DELAYED")
+check(notice("item17058") and notice("item17058").level == "low", "running low warns")
+bags[17058] = 0
+core.scripts.OnEvent(core, "BAG_UPDATE_DELAYED")
+SP.RefreshBar()
+check(notice("item17058").level == "gone" and ShamanPilotStock17058.count.text == "0" and ShamanPilotStock17058.icon.desaturated, "used up: red tile and warning")
+check(not ShamanPilotStock17057.shown, "no tile for a spell you don't have")
+bags[17058] = 20
+core.scripts.OnEvent(core, "BAG_UPDATE_DELAYED")
+pass(20)
+SP.PreviewNotices()
+check(ShamanPilotNotices.shown and notice("shield") and notice("item17058"), "examples from the settings")
+pass()
+check(notice("shield"), "examples are not cleared by the watcher")
+pass(10)
+check(not ShamanPilotNotices.shown, "examples end")
+
+-- each talent group keeps its set
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+specGroupNow = 2
+SP.db.activeSet = "heal"
+SP.SettingsChanged()
+specGroupNow = 1
+SP.SpecChanged()
+check(SP.ActiveSet() == "solo", "group 1 gets solo back")
+specGroupNow = 2
+SP.SpecChanged()
+check(SP.ActiveSet() == "heal", "group 2 gets healing back")
+specGroupNow = 1
+
+-- vendor reminder
+errorText = nil
+bags[17030] = 1
+known[20608] = true
+merchant = { 2901, 17030 }
+core.scripts.OnEvent(core, "MERCHANT_SHOW")
+check(printed:find("Nur noch 1") and SP.ActiveNotice("item17030") and SP.ActiveNotice("item17030").sub == "Gibt es bei diesem Händler.", "Ankh reminder at the vendor")
+bags[17030] = 3
+merchant = {}
+
+-- the bars show the totem that really stands
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+known[2484] = true
+totems[2] = { name = "Totem der Erdbindung", start = now, duration = 45 }
+local realInfo = GetTotemInfo
+GetTotemInfo = function(slot)
+    if slot == 2 then return true, "Totem der Erdbindung", now, 45, 9, 1, 2484 end
+    return realInfo(slot)
+end
+SP.RefreshCompact()
+SP.RefreshBar()
+check(ShamanPilotSlot2Set1.standing and ShamanPilotSlot2Set1.standing.name == "Earthbind Totem", "compact bar knows Earthbind stands")
+check(ShamanPilotSlot2Set1.icon.file == 9, "compact bar shows the standing icon: " .. tostring(ShamanPilotSlot2Set1.icon.file))
+check(ShamanPilotTotem2.standing and ShamanPilotTotem2.name.text:find("Set"), "list names the standing totem and the set's")
+-- "No set" follows what you drop
+SP.db.activeSet = "free"
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2484)
+SP.SettingsChanged()
+check(SP.ChosenTotem(2).name == "Earthbind Totem" and ShamanPilotKey2:GetAttribute("clickbutton"):GetAttribute("spell") == 2484, "no set casts the last dropped earth totem")
+GetTotemInfo = realInfo
+totems[2] = nil
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+
+-- Blizzard's totem bar is parked while the single bar is on
+check(MultiCastActionBarFrame.parent ~= UIParent, "Blizzard totem bar parked")
+SP.db.hideBlizzardTotems = false
+SP.SettingsChanged()
+check(MultiCastActionBarFrame.parent == UIParent, "Blizzard totem bar back " .. tostring(combat) .. " " .. tostring(MultiCastActionBarFrame.parent))
+SP.db.hideBlizzardTotems = true
+SP.SettingsChanged()
+
+-- tooltips: next to the button or at the screen edge
+SP.db.tooltipCorner = false
+ShamanPilotSlot2Set1.scripts.OnEnter(ShamanPilotSlot2Set1)
+check(GameTooltip.owner == ShamanPilotSlot2Set1 and not GameTooltip.corner, "tooltip next to the button")
+SP.db.tooltipCorner = true
+ShamanPilotSlot2Set1.scripts.OnEnter(ShamanPilotSlot2Set1)
+check(GameTooltip.corner, "tooltip at the screen edge")
+SP.db.tooltipCorner = false
+
+-- talents
+check(#SP.TalentBuilds >= 6, "talent builds loaded")
+local talentRanks = { [104773] = 3 }
+C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+C_Traits = {
+    GetNodeInfo = function(_, node) return { ranksPurchased = talentRanks[node] or 0 } end,
+    GetTreeCurrencyInfo = function() return { { quantity = 2 } } end,
+}
+SP.db.talentBuild = "elemental-leveling"
+local tstate = SP.TalentState()
+check(tstate.spent == 3 and tstate.free == 2, "talent points read")
+local nextStep, run = SP.NextTalent(SP.ActiveBuild(), tstate)
+check(nextStep and nextStep.node == 104773 and nextStep.rank == 4 and run == 2, "next talent is Convection rank 4")
+SP.RefreshTalentBar()
+check(ShamanPilotTalentBar.shown, "skill bar shown with free points")
+talentRanks[104768] = 1
+check(SP.OffBuild(SP.ActiveBuild()) == 0, "Elemental Focus is part of the build")
+talentRanks[104757] = 2
+check(SP.OffBuild(SP.ActiveBuild()) == 0, "Earth's Grasp later in the build")
+C_Traits.GetTreeCurrencyInfo = function() return { { quantity = 0 } } end
+SP.RefreshTalentBar()
+check(not ShamanPilotTalentBar.shown, "skill bar hidden without free points")
+SP.OpenWindow("talents")
+
+----------------------------------------------------------------------
+-- extras: expiry, beat, automatic sets, radar, balance
+----------------------------------------------------------------------
+combat = false
+aurasHidden = false
+shieldAura = { id = 905, applications = 3, left = 600 }
+imbueLeft = 600000
+resting = false
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+totems = {}
+pass(30)
+
+local function cast(id) core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", id) end
+local function place(slot, id, duration)
+    cast(id)
+    totems[slot] = { name = SP.DisplayName(SP.TotemBySpell[id]), start = now, duration = duration }
+    core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", slot)
+end
+
+-- a totem running out warns once, in combat only
+place(2, 8071, 120)
+pass(113)
+check(not notice("totem2"), "no expiry warning out of combat")
+place(2, 8071, 120)
+combat = true
+pass(100)
+check(not notice("totem2"), "not too early")
+pass(14)
+check(notice("totem2") and notice("totem2").sub == "Neu stellen", "expiry warning")
+before = sounds
+pass(1)
+check(sounds == before, "expiry warned once")
+place(2, 8071, 120)
+pass(1)
+check(not notice("totem2"), "dropped again, warning gone")
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+
+-- the beat of Healing Stream: every two seconds
+place(3, 5394, 60)
+now = now + 3
+local share, beat = SP.TotemBeat(3)
+check(beat == 2 and math.abs(share - .5) < .01, "half a beat, got " .. tostring(share))
+check(SP.TotemBeat(2) == nil, "Stoneskin has no beat")
+
+-- radar: north of you and looking north is up, looking west puts it right
+local here = { north = 0, west = 0 }
+local x, y = SP.RadarProject(here, 0, 10, 0)
+check(math.abs(x) < .01 and y > 0, "ahead is up")
+x, y = SP.RadarProject(here, math.pi / 2, 10, 0)
+check(x > 0 and math.abs(y) < .01, "looking west, north is on the right")
+x, y = SP.RadarProject(here, 0, 0, 10)
+check(x < 0 and math.abs(y) < .01, "looking north, west is on the left")
+
+local party = { party1 = { py + 5, px }, party2 = { py + 100, px } }
+local realPosition = UnitPosition
+function UnitPosition(unit)
+    if unit == "player" then return realPosition() end
+    if party[unit] then return party[unit][1], party[unit][2], 0, 1 end
+end
+function UnitExists(unit) return party[unit] ~= nil end
+function UnitIsConnected() return true end
+local inside, instanceKind, instanceMap = false, "none", 0
+function IsInInstance() return inside, instanceKind end
+function GetInstanceInfo() return "Place", instanceKind, 1, "", 5, 0, false, instanceMap end
+function GetPlayerFacing() return 0 end
+place(2, 8071, 120)
+local near, total = SP.GroupInRange(2)
+check(near == 1 and total == 2, "one of two in range, got " .. tostring(near) .. "/" .. tostring(total))
+SP.RefreshCompact()
+check(ShamanPilotSlot2Set1.near.text == "1/2", "head count on the button")
+SP.RefreshRadar()
+check(ShamanPilotRadar.shown and ShamanPilotRadar.rings[2].shown, "radar up with a standing totem")
+place(1, 3599, 30)
+check(SP.GroupInRange(1) == nil, "Searing Totem needs no head count")
+
+-- in an instance: no radar, said once
+inside, instanceKind, instanceMap = true, "party", 36
+SP.RefreshRadar()
+check(ShamanPilotRadar.shown and ShamanPilotRadar.note.text:find("Hier kein Radar", 1, true) and not ShamanPilotRadar.rings[2].shown, "says there is no radar in here")
+now = now + 9
+SP.RefreshRadar()
+check(not ShamanPilotRadar.shown, "and leaves")
+now = now + 9
+SP.RefreshRadar()
+check(not ShamanPilotRadar.shown, "without coming back")
+function UnitPosition() end
+check(SP.GroupInRange(2) == nil, "no head count without positions")
+
+-- sets change when entering and come back outside
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+check(SP.ActiveSet() == "solo", "nothing chosen, nothing changes")
+inside, instanceKind, instanceMap = false, "none", 0
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+SP.NextAutoSet("dungeon")
+SP.NextAutoSet("dungeon")
+check(SP.AutoSet("dungeon") == "group", "group set for dungeons, got " .. tostring(SP.AutoSet("dungeon")))
+inside, instanceKind, instanceMap = true, "party", 36
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+check(SP.ActiveSet() == "group", "dungeon set on entering")
+SP.db.activeSet = "heal"
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+check(SP.ActiveSet() == "heal", "your own change inside stays")
+inside, instanceKind, instanceMap = false, "none", 0
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+check(SP.ActiveSet() == "solo", "old set back outside, got " .. SP.ActiveSet())
+SP.db.autoSets.map[43] = "heal"
+inside, instanceKind, instanceMap = true, "party", 43
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+check(SP.ActiveSet() == "heal", "a single instance goes before the general choice")
+inside, instanceKind, instanceMap = false, "none", 0
+combat = true
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+check(SP.ActiveSet() == "heal", "not in combat")
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(SP.ActiveSet() == "solo", "but right after it")
+
+-- boss in the target
+local boss
+for _, dungeon in ipairs(SP.Dungeons) do
+    for _, one in ipairs(dungeon.bosses) do
+        local advice = SP.EnemyAdvice(one.npc)
+        for _, line in ipairs(advice and advice.lines or {}) do if line.used then boss = boss or one end end
+    end
+end
+check(boss ~= nil, "a boss with known answers")
+targetGUID = "Creature-0-1-1-1-" .. boss.npc .. "-0000000000"
+core.scripts.OnEvent(core, "PLAYER_TARGET_CHANGED")
+check(SP.ActiveSet() == "solo", "boss set is off by default")
+SP.db.autoBoss = true
+core.scripts.OnEvent(core, "PLAYER_TARGET_CHANGED")
+check(SP.ActiveSet() == "scan", "boss set on target")
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(SP.ActiveSet() == "solo", "and back after the fight")
+targetGUID = nil
+
+-- balance: meter numbers, mana, yardstick, recall
+SP.db.career = nil
+totems = {}
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+SP.BalanceStart() SP.BalanceEnd()
+SP.db.career = nil
+local sessions, sources = {}, {}
+Enum = { DamageMeterType = { DamageDone = 0, HealingDone = 2 } }
+C_DamageMeter = {
+    GetAvailableCombatSessions = function() return sessions end,
+    GetCombatSessionSourceFromID = function(id, kind) return { combatSpells = sources[id .. ":" .. kind] or {} } end,
+}
+function UnitGUID(unit) if unit == "player" then return "Player-1" end return targetGUID end
+C_Spell.GetSpellPowerCost = function(id) return { { type = 0, cost = ({ [3599] = 60, [5394] = 40, [915] = 100 })[id] or 0 } } end
+-- an earlier fight, billed and done
+sessions[1] = { sessionID = 4 }
+sources["4:0"] = { { spellID = 915, creatureName = "", totalAmount = 9999 } }
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+SP.db.career = nil
+place(1, 3599, 60)
+-- like the client: the session is there before the fight is reported
+sessions[2] = { sessionID = 5 }
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+place(3, 5394, 60)
+cast(915)
+for _ = 1, 50 do now = now + .5 ShamanPilotBalanceWatch.scripts.OnUpdate(ShamanPilotBalanceWatch, .5) end
+sources["5:0"] = { { spellID = 3606, creatureName = "", totalAmount = 1210 }, { spellID = 915, totalAmount = 300 } }
+sources["5:2"] = { { spellID = 5672, creatureName = "", totalAmount = 380 } }
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+local last = SP.LastBalance()
+check(last and #last.lines == 2 and last.lines[1].name == "Searing Totem", "two totems in the balance")
+check(last.lines[1].damage == 1210 and last.lines[1].mana == 60, "only this fight's damage, with its mana")
+check(last.lines[2].heal == 380 and math.abs(last.lines[2].up - 25) < 1, "healing and standing time")
+check(last.yardstick == 3, "your own spells: 3 damage per mana, got " .. tostring(last.yardstick))
+local verdict, red = SP.Verdict(last.lines[1], last.yardstick)
+check(verdict == "20,2 pro Mana" and red < .6, "verdict, got " .. tostring(verdict))
+check(SP.BalanceDetail(last.lines[1]) == "1.210 Schaden · 60 Mana · stand 25 s", "detail, got " .. SP.BalanceDetail(last.lines[1]))
+check(ShamanPilotBalance.shown and ShamanPilotBalance.rows[2].shown and not ShamanPilotBalance.rows[3].shown, "card after a long fight")
+cast(SP.TOTEMIC_RECALL)
+check(math.abs(SP.Career().saved - 25) < .01, "a quarter of the mana back, got " .. tostring(SP.Career().saved))
+local sums = SP.CareerSums()
+check(sums.casts == 2 and sums.damage == 1210 and sums.heal == 380, "career adds up")
+check(notice("career") and notice("career").sub == "1.000 Schaden durch deine Totems", "milestone, got " .. tostring(notice("career") and notice("career").sub))
+check(SP.Big(1234567) == "1.234.567" and SP.Big(999) == "999" and SP.Big(100000) == "100.000", "thousands")
+ShamanPilotBalance:Hide()
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+place(1, 3599, 60)
+now = now + 5
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(not ShamanPilotBalance.shown, "no card after a short fight")
+-- the numbers come late and the next fight comes first: one balance for both
+local waiting
+C_Timer.After = function(_, fn) waiting = fn end
+sessions[3] = { sessionID = 6 }
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+now = now + 10
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+waiting()
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+waiting()
+now = now + 15
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+sources["6:0"] = { { spellID = 3606, creatureName = "", totalAmount = 70 } }
+waiting()
+last = SP.LastBalance()
+check(last.duration == 25 and last.lines[1].damage == 70, "two fights, one balance: " .. tostring(last.duration) .. " s")
+C_Timer.After = function(_, fn) fn() end
+SP.PreviewBalance()
+check(ShamanPilotBalance.shown, "example card")
+SP.OpenWindow("balance")
+SP.OpenWindow("settings")
+SP.OpenWindow("enemies")
+
+-- gear sheet: free choice of the tree, worn items, sources
+local wornItems = {}
+function GetInventoryItemID(_, slot) return wornItems[slot] end
+C_Map.GetAreaInfo = function(id) return "Gebiet" .. id end
+local function gear(spec, phase, key) return SP.GearList(spec, phase, key) end
+for _, faction in ipairs({ "Horde", "Alliance" }) do
+    for _, spec in ipairs(SP.GearSpecs) do
+        for _, phase in ipairs({ "pre", "raid" }) do
+            local lists = SP.Gear[faction][spec][phase]
+            check(type(lists.lead) == "number", "weapon comparison")
+            for _, key in ipairs({ 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19 }) do
+                local last, free = math.huge, 0
+                for _, entry in ipairs(lists[key] or {}) do
+                    check(entry[2] <= last, "best first")
+                    last = entry[2]
+                    if not SP.Gear.gates[entry[1]] then free = free + 1 end
+                    check(SP.Gear.items[entry[1]], "item " .. entry[1] .. " with name and source")
+                end
+                check(free >= (key == 11 and 2 or key == 13 and 2 or 1), faction .. " " .. spec .. " " .. phase .. " has slot " .. key)
+            end
+        end
+    end
+end
+check(SP.GearSpec() == "Enhancement" and SP.GearPhase() == "pre", "gear starts with Enhancement before raids")
+SP.OpenWindow("gear")
+check(ShamanPilotGearSheet.shown and ShamanPilotGear1_1.item == gear("Enhancement", "pre", 1)[1], "head slot shows the best item")
+SP.db.gearSpec = "Restoration"
+SP.RenderWindow()
+check(ShamanPilotGear1_1.item == gear("Restoration", "pre", 1)[1], "another tree, whatever the talents")
+SP.db.gearPhase = "raid"
+check(#gear("Elemental", "raid", 11) >= 2, "rings with raids")
+SP.db.gearPhase, SP.db.gearSpec = "pre", "Enhancement"
+local rings = gear("Enhancement", "pre", 11)
+wornItems = { [11] = rings[2], [12] = rings[1], [1] = gear("Enhancement", "pre", 1)[3] }
+SP.RenderWindow()
+check(ShamanPilotGear11_1.note.text:find("angelegt") and ShamanPilotGear11_2.note.text:find("angelegt"), "both rings found, in any order")
+check(ShamanPilotGear1_1.note.text:find("du trägst Platz 3"), "third best helmet worn, got " .. ShamanPilotGear1_1.note.text)
+check(SP.GearProgress("Enhancement", "pre") == 2, "two of the best worn")
+wornItems[16] = gear("Enhancement", "pre", 19)[1]
+check(SP.GearProgress("Enhancement", "pre") == 3, "a two-hander counts for the weapons")
+wornItems[16] = gear("Enhancement", "pre", 16)[1]
+check(SP.GearProgress("Enhancement", "pre") == 2, "one weapon without the other does not")
+bags[gear("Enhancement", "pre", 2)[1]] = 1
+SP.RenderWindow()
+check(ShamanPilotGear2_1.note.text:find("in Tasche oder Bank"), "in the bags")
+check(SP.GearSources(22267)[1] == "Gebiet1583: General Drakkisath", "drop, got " .. tostring(SP.GearSources(22267)[1]))
+check(SP.GearSources(275981)[1]:find("^Ruf: The Watchers"), "reputation, got " .. tostring(SP.GearSources(275981)[1]))
+ShamanPilotGear7_1.scripts.OnClick(ShamanPilotGear7_1)
+check(SP.PickedGearSlot().key == 7, "a click picks the slot")
+-- profession items only for those who can use them
+local realGear, skills = SP.Gear, {}
+SP.Gear = { items = {}, areas = {}, gates = { [71] = { "wear", 202, 225 }, [72] = { "craft", 165, 300 } }, Horde = { Enhancement = { pre = {
+    lead = 2.4, [1] = { { 71, .6 }, { 72, .3 }, { 73, 0 }, { 74, -1.3 }, { 75, -2 } }, [11] = { { 81, 0 }, { 82, 0 }, { 83, -.5 } } } } } }
+GetProfessions = function() return skills[1] and 1, nil, skills[2] and 2 end
+GetProfessionInfo = function(i) return skills[i][3], nil, skills[i][2], 300, 0, 0, skills[i][1] end
+check(gear("Enhancement", "pre", 1)[1] == 73 and #gear("Enhancement", "pre", 1) == 3, "nothing for professions you do not have")
+check(SP.GearLoss("Enhancement", "pre", 1, 1) == nil and SP.GearLoss("Enhancement", "pre", 1, 2) == "-1,3 %", "loss in percent, got " .. tostring(SP.GearLoss("Enhancement", "pre", 1, 2)))
+check(SP.GearLoss("Enhancement", "pre", 11, 2) == nil and SP.GearLoss("Enhancement", "pre", 11, 3) == "-0,5 %", "both rings belong to the outfit")
+skills = { { 202, 200, "Ingenieurskunst" } }
+check(gear("Enhancement", "pre", 1)[1] == 73, "not enough skill to wear it")
+skills = { { 202, 225, "Ingenieurskunst" } }
+check(gear("Enhancement", "pre", 1)[1] == 71 and SP.GearLoss("Enhancement", "pre", 1, 2) == "-0,6 %", "goggles for an engineer")
+skills = { nil, { 165, 1, "Lederverarbeitung" } }
+GetProfessions = function() return nil, 2 end
+check(gear("Enhancement", "pre", 1)[1] == 72, "bound to its maker: the profession is enough")
+C_TooltipInfo = { GetItemByID = function(id) return { lines = { { leftText = "Ding" }, { leftText = id == 72 and "Requires Engineering (300)" or "Kopf" } } } end }
+check(gear("Enhancement", "pre", 1)[1] == 73, "the game's own tooltip has the last word")
+local better, lead = SP.GearWeapons("Enhancement", "pre")
+check(better == "two" and lead == 2.4, "two-hander ahead")
+SP.Gear, GetProfessions, GetProfessionInfo, C_TooltipInfo = realGear, nil, nil, nil
+SP.RenderWindow()
+SP.OpenWindow("totems")
+check(not ShamanPilotGearSheet.shown, "sheet only on its page")
+
+-- every German text has its key, every key used in the code has its German text
+local files = { "Alerts", "AutoSet", "Balance", "Bar", "Compact", "Core", "Gear", "Radar", "Scan", "Totems", "Trainer", "WeaponBar", "Weapons", "Window" }
+for _, name in ipairs(files) do
+    local source = assert(io.open(root .. "/ShamanPilot/" .. name .. ".lua")):read("*a")
+    for key in source:gmatch('[^%w]L%("(.-[^\\])"%)') do
+        key = key:gsub('\\"', '"')
+        check(SP.Translations.deDE[key], name .. " has German for: " .. key)
+    end
+end
+for _, step in ipairs(SP.Milestones()) do check(SP.Translations.deDE[step.text], "milestone translated: " .. step.text) end
+
+-- after an update without a restart the new files are missing: no errors then
+local old, keep = { "CreateRadar", "PlaceRadar", "CreateBalance", "PlaceBalance", "BillCast", "BalanceStart", "BalanceEnd", "TotemLost", "CheckPlace", "CheckBoss", "AutoAfterCombat", "AutoSet", "GroupInRange", "HideGearSheet" }, {}
+for _, name in ipairs(old) do keep[name] = SP[name] SP[name] = nil end
+core.scripts.OnEvent(core, "PLAYER_ENTERING_WORLD")
+core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+cast(3599)
+core.scripts.OnEvent(core, "PLAYER_TARGET_CHANGED")
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+SP.SettingsChanged()
+SP.RefreshCompact()
+SP.OpenWindow("settings")
+SP.OpenWindow("enemies")
+for name, fn in pairs(keep) do SP[name] = fn end
+
+-- Spanish: the esES file fills a table for esES and esMX, with every German key
+for _, code in ipairs({ "esES", "esMX" }) do
+    local saved = GetLocale
+    GetLocale = function() return code end
+    local probe = { Translations = {} }
+    assert(loadfile(root .. "/ShamanPilot/Locales/esES.lua"))("ShamanPilot", probe)
+    assert(loadfile(root .. "/ShamanPilot/Locales/deDE.lua"))("ShamanPilot", probe)
+    GetLocale = saved
+    local spanish = probe.Translations[code]
+    check(spanish ~= nil and probe.Translations.deDE == nil, code .. " loads Spanish only")
+    for key, german in pairs(SP.Translations.deDE) do
+        local text = spanish and spanish[key]
+        check(text ~= nil, code .. " has " .. key)
+        if text then
+            local a, b = {}, {}
+            for spec in key:gmatch("%%[%d%.]*[dsf]") do a[#a + 1] = spec end
+            for spec in text:gmatch("%%[%d%.]*[dsf]") do b[#b + 1] = spec end
+            check(table.concat(a) == table.concat(b), code .. " keeps the placeholders of " .. key)
+        end
+    end
+end
+check(SP.L("Totems") == "Totems" and SP.L("Earth") == "Erde", "German still active")
+
+if failures > 0 then error(failures .. " checks failed") end
+print("PASS ShamanPilot tests")

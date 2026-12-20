@@ -1,0 +1,72 @@
+[
+  {
+    "key": "elemental-leveling", "use": "leveling", "spec": "elemental", "name": "Elemental · Leveling",
+    "source": "Leprestore (Graham Smith), level order from the guide",
+    "url": "https://leprestore.com/guides/world-of-warcraft-forever/wow-forever-elemental-shaman-guide-best-builds-race-professions/",
+    "order": [["Convection", 5], ["Concussion", 5], ["Elemental Alacrity", 3], ["Call of Flame", 3], ["Elemental Focus", 1],
+              ["Eye of the Storm", 3], ["Call of Thunder", 1], ["Lightning Overload", 3], ["Elemental Reach", 2],
+              ["Elemental Fury", 4], ["Lightning Mastery", 1], ["Thundering Strikes", 5], ["Earth's Grasp", 2],
+              ["Tidal Focus", 5], ["Improved Healing Wave", 5], ["Mindfulness", 3]]
+  },
+  {
+    "key": "enhancement-leveling", "use": "leveling", "spec": "enhancement", "name": "Enhancement · Leveling",
+    "source": "RankedBoost 0/43/8; order and the unnamed Stormstrike and Maelstrom Weapon points by ShamanPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/shaman/",
+    "order": [["Thundering Strikes", 5], ["Ancestral Knowledge", 4], ["Mental Dexterity", 3], ["Elemental Weapons", 3],
+              ["Flurry", 5], ["Stormstrike", 1], ["Improved Stormstrike", 2], ["Mental Quickness", 2], ["Spirit Weapons", 1],
+              ["Maelstrom Weapon", 5], ["Rage of the Farseer", 1], ["Anticipation", 3], ["Toughness", 5],
+              ["Improved Ghost Wolf", 2], ["Shamanistic Focus", 1], ["Tidal Focus", 5], ["Mindfulness", 3]]
+  },
+  {
+    "key": "elemental-dungeon", "use": "dungeon", "spec": "elemental", "name": "Elemental · PvE 31/7/13",
+    "source": "Leprestore (Graham Smith), level 60 PvE build; order by ShamanPilot",
+    "url": "https://leprestore.com/guides/world-of-warcraft-forever/wow-forever-elemental-shaman-guide-best-builds-race-professions/",
+    "order": [["Convection", 5], ["Concussion", 5], ["Elemental Alacrity", 3], ["Call of Flame", 3], ["Elemental Focus", 1],
+              ["Eye of the Storm", 1], ["Trial by Fire", 2], ["Call of Thunder", 1], ["Lightning Overload", 3],
+              ["Elemental Reach", 1], ["Elemental Fury", 5], ["Lightning Mastery", 1], ["Thundering Strikes", 5],
+              ["Ancestral Knowledge", 2], ["Tidal Focus", 5], ["Improved Healing Wave", 5], ["Mindfulness", 3]]
+  },
+  {
+    "key": "enhancement-dungeon", "use": "dungeon", "spec": "enhancement", "name": "Enhancement · PvE 8/33/10",
+    "source": "RankedBoost; order and the unnamed Stormstrike and Maelstrom Weapon points by ShamanPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/shaman/",
+    "order": [["Thundering Strikes", 5], ["Ancestral Knowledge", 4], ["Mental Dexterity", 3], ["Elemental Weapons", 3],
+              ["Flurry", 5], ["Stormstrike", 1], ["Improved Stormstrike", 2], ["Mental Quickness", 2], ["Spirit Weapons", 1],
+              ["Maelstrom Weapon", 5], ["Shamanistic Focus", 1], ["Rage of the Farseer", 1], ["Concussion", 5],
+              ["Elemental Devastation", 3], ["Tidal Focus", 5], ["Totemic Focus", 5]]
+  },
+  {
+    "key": "restoration-dungeon", "use": "dungeon", "spec": "restoration", "name": "Restoration · Healer 0/10/41",
+    "source": "RankedBoost; order and the two unnamed points (Mana Tide Totem, Nature's Swiftness) by ShamanPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/shaman/",
+    "order": [["Improved Healing Wave", 5], ["Tidal Focus", 5], ["Mindfulness", 3], ["Ancestral Healing", 3], ["Healing Focus", 3],
+              ["Water Shield", 1], ["Tidal Mastery", 5], ["Restorative Totems", 5], ["Mana Tide Totem", 1], ["Healing Way", 3],
+              ["Nature's Swiftness", 1], ["Purification", 5], ["Riptide", 1], ["Ancestral Knowledge", 5], ["Thundering Strikes", 5]]
+  },
+  {
+    "key": "elemental-raid", "use": "raid", "spec": "elemental", "name": "Elemental · Raid 35/5/11",
+    "source": "RankedBoost PvE build (patch 1.60.1); order by ShamanPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/shaman/",
+    "order": [["Convection", 5], ["Concussion", 5], ["Elemental Alacrity", 3], ["Call of Flame", 3], ["Elemental Focus", 1],
+              ["Eye of the Storm", 3], ["Trial by Fire", 2], ["Earthbound", 1], ["Call of Thunder", 1], ["Lightning Overload", 3],
+              ["Elemental Reach", 2], ["Elemental Fury", 5], ["Lightning Mastery", 1], ["Thundering Strikes", 5],
+              ["Tidal Focus", 5], ["Mindfulness", 3], ["Natural Grace", 2], ["Water Shield", 1]]
+  },
+  {
+    "key": "enhancement-raid", "use": "raid", "spec": "enhancement", "name": "Enhancement · PvE 8/33/10",
+    "source": "RankedBoost; order and the unnamed Stormstrike and Maelstrom Weapon points by ShamanPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/shaman/",
+    "order": [["Thundering Strikes", 5], ["Ancestral Knowledge", 4], ["Mental Dexterity", 3], ["Elemental Weapons", 3],
+              ["Flurry", 5], ["Stormstrike", 1], ["Improved Stormstrike", 2], ["Mental Quickness", 2], ["Spirit Weapons", 1],
+              ["Maelstrom Weapon", 5], ["Shamanistic Focus", 1], ["Rage of the Farseer", 1], ["Concussion", 5],
+              ["Elemental Devastation", 3], ["Tidal Focus", 5], ["Totemic Focus", 5]]
+  },
+  {
+    "key": "restoration-raid", "use": "raid", "spec": "restoration", "name": "Restoration · Healer 0/10/41",
+    "source": "RankedBoost; order and the two unnamed points (Mana Tide Totem, Nature's Swiftness) by ShamanPilot",
+    "url": "https://rankedboost.com/world-of-warcraft/forever/build/shaman/",
+    "order": [["Improved Healing Wave", 5], ["Tidal Focus", 5], ["Mindfulness", 3], ["Ancestral Healing", 3], ["Healing Focus", 3],
+              ["Water Shield", 1], ["Tidal Mastery", 5], ["Restorative Totems", 5], ["Mana Tide Totem", 1], ["Healing Way", 3],
+              ["Nature's Swiftness", 1], ["Purification", 5], ["Riptide", 1], ["Ancestral Knowledge", 5], ["Thundering Strikes", 5]]
+  }
+]

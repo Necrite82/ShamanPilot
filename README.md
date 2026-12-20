@@ -1,0 +1,43 @@
+# ShamanPilot
+
+Kostenloses Schamanen-Addon für **World of Warcraft: Forever** (Interface 16001): Totem-Leiste, Totem-Sets, Warnungen, Radar, beste Ausrüstung, Totemquests und Talentplan.
+
+## Was es kann
+
+- **Totem-Leiste:** pro Element eine Zeile mit Totem, Restzeit und Balken. Ein Linksklick legt das Totem, ein Rechtsklick öffnet die Auswahl. Fehlt das Totem-Werkzeug in der Tasche, wird die Zeile orange.
+- **Totem-Sets:** Solo, Gruppe und Heilen. Jedes Set merkt sich ein Totem pro Element und nimmt immer den höchsten gelernten Rang.
+- **Alle legen:** Mit „Ruf der Elemente“ (ab Stufe 20) legt ein Klick alle vier Totems. ShamanPilot trägt dein Set dafür in Blizzards Mehrfach-Totemleiste ein. Vorher legt der Knopf die Totems nacheinander, ein Totem pro Klick.
+- **Warnung:** Wird ein Totem zerstört, bevor seine Zeit abläuft, meldet die Leiste es. Totemruf und normales Ablaufen lösen keine Warnung aus.
+- **Waffe, Schild, Ankh:** Restzeit der Waffenverzauberung, Ladungen von Blitzschlagschild, Ankh-Vorrat und Abklingzeit der Reinkarnation. Waffe und Schild lassen sich direkt aus der Leiste neu wirken.
+- **Klassenquests:** die vier Totemquests mit Stufe, Fortschritt und Wegpunkt zum Questgeber (TomTom oder Kartenmarkierung).
+- **Einzelne Totem-Leiste:** Set-Umschalter (auch im Kampf), ein Knopf pro Element mit laufendem Timer, Alle legen und Totemruf. Rot hinterlegt, wenn du außer Reichweite des Totems bist. Rechtsklick auf ein Element klappt alle seine Totems auf (nach oben oder unten, einstellbar), so legst du auch abweichend vom Set das passende Totem.
+- **Gegner-Scan:** Nimmst du einen Gegner ins Ziel, zeigt ein kleiner Hinweis, was seine Zauber für deine Totems bedeuten, etwa „Furcht → Totem des Erdstoßes“ oder „Gift → Totem der Giftreinigung“. Ein Klick macht daraus ein Gegner-Set. Der Reiter „Gegner“ listet alle Dungeons und Schlachtzüge mit ihren Bossen und den passenden Totems.
+- **Zeigt, was wirklich steht:** Legst du spontan ein anderes Totem als im Set, zeigen beide Leisten genau dieses Totem mit seinem Timer, mit goldenem Rand. Das Set „Kein Set“ legt je Element einfach das Totem, das du zuletzt gelegt hast.
+- **Tastenbelegung:** Erde, Feuer, Wasser, Luft (immer aus dem aktiven Set), Alle legen, Totemruf, Set vor und zurück, Waffenverzauberung und Schild – unter Optionen, Tastaturbelegung, AddOns.
+- **Ton und Aufblinken** bei zerstörtem Totem, außer Reichweite und auslaufender Waffenverzauberung.
+- **Automatische Sets:** je ein Set für Dungeons und Schlachtzüge.
+- **Große Warnungen:** Totem zerstört oder läuft aus, Schild oder Waffenzauber fehlt, Reagenzien werden knapp. Platz und Größe bestimmst du.
+- **Radar:** Reichweite deiner Totems und deine Gruppe um dich herum. Nur in der offenen Welt, in Dungeons, Schlachtzügen und auf Schlachtfeldern gibt WoW Addons keine Positionen.
+- **Totem-Bilanz:** was deine Totems im letzten Kampf an Schaden und Heilung gebracht haben und was der Rückruf an Mana gespart hat.
+- **Ausrüstung:** die besten Items für Stufe 60, vor Raids und mit Raids, für jeden Talentbaum aus simulierten Kämpfen, samt Herkunft.
+- **Dual-Spec:** Jede Talentgruppe behält ihr eigenes Set.
+- **Händler-Erinnerung:** Werden Ankh, Fischöl oder Fischschuppen knapp, erinnert dich ShamanPilot bei einem Händler, der sie verkauft.
+- **Skillbar:** zeigt bei freien Talentpunkten das nächste empfohlene Talent. Der Reiter „Talente“ hat Builds für Leveln, Dungeons und Schlachtzug aus Forever-Guides. Alles nur Empfehlungen, gelernt wird in Blizzards Talentfenster.
+- **Fischöl und Fischschuppen:** Zähler für Wasserwandeln und Wasseratmung, in den Einstellungen abschaltbar.
+- **Trainer:** welche Ränge du jetzt lernen kannst und welche in den nächsten Stufen kommen. Die Kosten merkt sich ShamanPilot beim ersten Besuch beim Lehrer.
+
+Im Kampf zeigt die Leiste die Totemzeiten über Blizzards eigene Abklinganzeige, weil die Werte dann geschützt sind. Änderungen an Sets und Knöpfen gelten erst nach dem Kampf.
+
+## Sprachen
+
+Deutsch, Englisch und Spanisch (Spanien und Lateinamerika). Jede Sprache liegt in einer eigenen Datei unter `ShamanPilot/Locales`.
+
+## Befehle
+
+- `/shamanpilot` oder `/spilot`: Fenster öffnen
+- `/shamanpilot bar`: Leiste ein- oder ausblenden
+- `/shamanpilot lock`: Leiste fixieren oder lösen
+
+## Lizenz
+
+GPL-3.0. Datenquellen und Lizenzen stehen in [DATA_SOURCES.md](DATA_SOURCES.md).
