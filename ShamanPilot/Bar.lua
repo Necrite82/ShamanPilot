@@ -106,6 +106,13 @@ function SP.UpdateBarActions()
     setSpell(extras.weapon, imbue)
     local _, shieldId = SP.ChosenShield()
     setSpell(extras.shield, shieldId)
+    -- a click on fish scales or fish oil casts their spell on you
+    for _, reagent in ipairs(SP.Reagents) do
+        local tile = extras.stock[reagent.item]
+        tile:SetAttribute("type", SP.Knows(reagent.spell) and "spell" or nil)
+        tile:SetAttribute("spell", reagent.spell)
+        tile:SetAttribute("unit", "player")
+    end
     SP.LayoutBar()
     SP.RefreshBar()
 end
@@ -114,30 +121,39 @@ function SP.ActionsPending()
     return pending
 end
 
--- Put the chosen totems on page 1 of Blizzard's own multi-cast bar, which is
--- what Call of the Elements drops.
-local called = {}
+-- Put the chosen totems on Blizzard's own multi-cast bar: page 1 is what
+-- Call of the Elements drops (the active set), page 2 what Call of the
+-- Ancestors drops (its own four totems).
+local called = { {}, {} }
 
--- the totem Call of the Elements drops in a slot: the one that was put there, not what the set says since
-function SP.CalledTotem(slot)
-    if called[slot] then return called[slot] end
-    local _, id = SP.ChosenTotem(slot)
+local function pageSet(page)
+    return page == 2 and SP.CALL_SET or nil
+end
+
+-- the totem a call drops in a slot: the one that was put there, not what the set says since
+function SP.CalledTotem(slot, page)
+    page = page or 1
+    if called[page][slot] then return called[page][slot] end
+    local _, id = SP.ChosenTotem(slot, pageSet(page))
     return id
 end
 
 function SP.FillMultiCast()
     if type(SetMultiCastSpell) ~= "function" then return end
-    for index = 1, 4 do
+    for index = 1, 8 do
         local button = _G["MultiCastActionButton" .. index]
-        if button and button.CalculateAction then
-            local slot = SP.Number(SP.Call(button.GetID, button))
-            local _, id = SP.ChosenTotem(slot or 0)
+        local page = index > 4 and 2 or 1
+        if button and button.CalculateAction and (page == 1 or SP.Knows(SP.CALL_OF_THE_ANCESTORS)) then
+            -- the button's id is the page's offset plus the totem slot
+            local number = SP.Number(SP.Call(button.GetID, button))
+            local slot = number and (number - 1) % 4 + 1
+            local _, id = SP.ChosenTotem(slot or 0, pageSet(page))
             local action = SP.Number(SP.Call(button.CalculateAction, button))
             if id and action then
                 -- writing a slot sends an event that fills the bars again: only when it is something new
                 local kind, there = SP.Call(GetActionInfo, action)
                 if kind ~= "spell" or SP.Number(there) ~= id then pcall(SetMultiCastSpell, action, id) end
-                called[slot] = id
+                called[page][slot] = id
             end
         end
     end
@@ -198,7 +214,8 @@ local function paintTotem(slot)
 end
 
 -- Ankh, Shiny Fish Scales and Fish Oil as tiles: icon and how many are left,
--- orange when they run low, red when they are gone
+-- orange when they run low, red when they are gone. On the icon: the Ankh's
+-- cooldown, or in green how long Water Breathing or Water Walking still runs.
 local STOCK = { ok = { .56, .88, .68 }, low = { 1, .65, .15 }, gone = { 1, .3, .25 } }
 
 local function stockShown()
@@ -213,11 +230,13 @@ end
 
 local function paintStock()
     local shown = {}
+    -- the tiles are secure buttons: they only move, show or hide out of combat
+    local locked = SP.InCombat()
     for index, item in ipairs(stockShown()) do
         local tile = extras.stock[item.item]
         shown[item.item] = true
         local color = STOCK[item.level]
-        tile:SetPoint("TOPLEFT", extras.strip, "TOPLEFT", (index - 1) * (tile:GetWidth() + 6), 0)
+        if not locked then tile:SetPoint("TOPLEFT", extras.strip, "TOPLEFT", (index - 1) * (tile:GetWidth() + 6), 0) end
         tile.icon:SetTexture(item.icon or 134400)
         tile.icon:SetDesaturated(item.count == 0)
         tile.count:SetText(tostring(item.count))
@@ -225,12 +244,18 @@ local function paintStock()
         local calm, red = item.level == "ok", item.level == "gone"
         tile:SetBackdropBorderColor(calm and .17 or color[1], calm and .2 or color[2], calm and .25 or color[3], 1)
         tile:SetBackdropColor(red and .35 or .11, red and .08 or .13, red and .08 or .17, 1)
-        tile.wait:SetText(item.left and item.left > 0 and SP.Duration(item.left) or "")
+        if item.active then
+            tile.wait:SetText(item.buffLeft and SP.Duration(item.buffLeft) or "")
+            tile.wait:SetTextColor(.56, .88, .68)
+        else
+            tile.wait:SetText(item.left and item.left > 0 and SP.Duration(item.left) or "")
+            tile.wait:SetTextColor(1, 1, 1)
+        end
         tile.data = item
-        tile:Show()
+        if not locked then tile:Show() end
     end
     for id, tile in pairs(extras.stock) do
-        if not shown[id] then tile:Hide() end
+        if not shown[id] and not locked then tile:Hide() end
     end
 end
 
@@ -398,7 +423,14 @@ function SP.CreateBar()
     extras.strip:SetSize(WIDTH - 12, 28)
     extras.stock = {}
     for _, id in ipairs({ SP.ANKH, 17057, 17058 }) do
-        local tile = CreateFrame("Frame", "ShamanPilotStock" .. id, extras.strip, "BackdropTemplate")
+        local tile = CreateFrame("Button", "ShamanPilotStock" .. id, extras.strip, "SecureActionButtonTemplate,BackdropTemplate")
+        tile:RegisterForClicks("AnyUp", "AnyDown")
+        SP.WatchClicks(tile)
+        tile:SetAttribute("type2", "pilot")
+        tile:HookScript("OnClick", function(self, mouse, down)
+            if not down and mouse == "LeftButton" and not IsShiftKeyDown() and self.data then SP.NoteBuffClick(self.data.spell) end
+        end)
+        SP.ShiftDrag(tile, bar, "barPosition")
         tile:SetSize((WIDTH - 24) / 3, 28)
         backdrop(tile, .11, .13, .17, 1)
         tile.icon = tile:CreateTexture(nil, "ARTWORK")
@@ -411,7 +443,6 @@ function SP.CreateBar()
         tile.wait = tile:CreateFontString(nil, "OVERLAY")
         tile.wait:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
         tile.wait:SetPoint("CENTER", tile.icon, "CENTER", 0, 0)
-        tile:EnableMouse(true)
         tile:SetScript("OnEnter", function(self)
             local item = self.data
             if not item then return end
@@ -419,6 +450,12 @@ function SP.CreateBar()
             GameTooltip:SetText(string.format("%s: %d", item.name, item.count))
             GameTooltip:AddLine(string.format(L("for %s"), SP.SpellName(item.spell, "")), .8, .83, .86, true)
             if item.left and item.left > 0 then GameTooltip:AddLine(string.format(L("Ready in %s"), SP.Duration(item.left)), .94, .82, .54) end
+            if item.active then
+                GameTooltip:AddLine(item.buffLeft and string.format(L("Active, %s left"), SP.Duration(item.buffLeft)) or L("Active"), .56, .88, .68)
+            end
+            if item.item ~= SP.ANKH then
+                GameTooltip:AddLine(string.format(L("Click: cast %s on yourself."), SP.SpellName(item.spell, "")), .6, .65, .7, true)
+            end
             GameTooltip:Show()
         end)
         tile:SetScript("OnLeave", GameTooltip_Hide)

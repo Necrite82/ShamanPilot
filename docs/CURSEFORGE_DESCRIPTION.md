@@ -14,8 +14,9 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 
 ### Totem bar
 - **One button per element** with the running timer. A click drops the totem of your set, always in the highest rank you know.
-- **All totems at hand:** hover or right-click an element and its totems fold out, so you can drop another one than the set says.
+- **All totems at hand:** hover or right-click an element and its totems fold out, so you can drop another one than the set says. A right click in there only picks the totem, without dropping it.
 - **Drop all & recall:** from level 20 one click drops all four with Call of the Elements. Before that, one totem per click.
+- **Call of the Ancestors** with its own four totems: a second button in the bar or a bar of its own.
 - **Out of range?** The button turns red when you leave a totem's range.
 - **Your layout:** horizontal or vertical, fold-outs in any direction, freely movable and scalable, key bindings included. Blizzard's totem bar can be hidden.
 
@@ -27,7 +28,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 ### Warnings
 - **Large and clear, where you want them:** totem destroyed or running out, shield gone, weapon without an imbue, out of range.
 - **Imbue and shield** have their own buttons with time and charges, one click renews them.
-- **Reagents:** Ankh, Fish Oil and Shiny Fish Scales as tiles on the bar, with a reminder at a vendor who sells them.
+- **Reagents:** Ankh, Fish Oil and Shiny Fish Scales as tiles on the bar, with a reminder at a vendor who sells them. A click casts Water Walking or Water Breathing and shows its time.
 
 ### Swing timer
 - **Your next blow in view,** for two-handers and for one hand with a shield. The bar turns red when the target is too far away.
@@ -98,8 +99,9 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 
 ### Totem-Leiste
 - **Ein Knopf pro Element** mit laufendem Timer. Ein Klick legt das Totem aus deinem Set, immer im höchsten Rang, den du kennst.
-- **Alle Totems griffbereit:** Beim Drüberfahren oder per Rechtsklick klappen alle Totems des Elements auf. So legst du auch mal ein anderes als im Set.
+- **Alle Totems griffbereit:** Beim Drüberfahren oder per Rechtsklick klappen alle Totems des Elements auf. So legst du auch mal ein anderes als im Set. Ein Rechtsklick darin wählt das Totem nur aus, ohne es zu legen.
 - **Alle legen & Totemruf:** Ab Stufe 20 legt ein Klick alle vier über den Ruf der Elemente. Vorher ein Totem pro Klick.
+- **Ruf der Urahnen** mit eigenen vier Totems: als zweiter Knopf in der Leiste oder als eigene Leiste.
 - **Außer Reichweite?** Der Knopf wird rot, wenn du die Reichweite eines Totems verlässt.
 - **Deine Anordnung:** horizontal oder vertikal, Aufklappen in jede Richtung, frei verschiebbar und skalierbar, mit Tastenbelegung. Blizzards Totem-Leiste lässt sich ausblenden.
 
@@ -111,7 +113,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 ### Warnungen
 - **Groß und deutlich, wo du sie haben willst:** Totem zerstört oder läuft aus, Schild weg, Waffe ohne Verzauberung, außer Reichweite.
 - **Waffenzauber und Schild** haben eigene Knöpfe mit Restzeit und Ladungen, ein Klick erneuert sie.
-- **Reagenzien:** Ankh, Fischöl und Glänzende Fischschuppen als Kacheln in der Leiste, mit Erinnerung beim Händler, der sie verkauft.
+- **Reagenzien:** Ankh, Fischöl und Glänzende Fischschuppen als Kacheln in der Leiste, mit Erinnerung beim Händler, der sie verkauft. Ein Klick wirkt Wasserwandeln oder Wasseratmung und zeigt die Restzeit.
 
 ### Schwungtimer
 - **Dein nächster Schlag im Blick,** für Zweihandwaffen und für Einhand mit Schild. Der Balken wird rot, wenn das Ziel zu weit weg ist.

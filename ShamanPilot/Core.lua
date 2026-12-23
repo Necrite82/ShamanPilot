@@ -140,6 +140,7 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
             if SP.Read(spell) == SP.TOTEMIC_RECALL then SP.NoteRecall() end
             SP.TotemCast(spell)
             SP.ShieldCast(SP.Read(spell))
+            SP.BuffCast(SP.Read(spell))
             part("ShockCast", spell)
             part("BillCast", spell)
         end
@@ -157,7 +158,10 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
     end
     if event == "UNIT_COMBAT" then
         -- a hit on you that did damage burns a shield charge
-        if unit == "player" and SP.Read((...)) == "WOUND" then SP.ShieldHit() end
+        if unit == "player" and SP.Read((...)) == "WOUND" then
+            SP.ShieldHit()
+            SP.BuffHit()
+        end
         return
     end
     if event == "BAG_UPDATE_DELAYED" then SP.WatchReagents() end

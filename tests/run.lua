@@ -19,7 +19,12 @@ function methods:SetScript(event, fn)
     -- like the client: a new script replaces a secure wrap set before it
     if self.wrapped then self.wrapped[event] = nil end
 end
-function methods:HookScript(event, fn) self.hooks[event] = fn end
+-- like the client: every hook runs, in the order they were added
+function methods:HookScript(event, fn)
+    local before = self.hooks[event]
+    self.hooks[event] = before and function(...) before(...) fn(...) end or fn
+end
+function methods:GetFrameRef(name) return self.refs and self.refs[name] end
 function methods:SetText(text) self.text = text end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r, g, b) self.color = { r, g, b } end
@@ -104,9 +109,12 @@ C_Spell = {
 }
 C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
 local shieldAura, aurasHidden = { id = 905, applications = 3, left = 400 }, false
+local buffAuras = {}
 C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
     if aurasHidden then return nil end
     if shieldAura and id == shieldAura.id then return { applications = shieldAura.applications, expirationTime = now + shieldAura.left } end
+    local buff = buffAuras[id]
+    if buff then return { expirationTime = now + buff.left, duration = buff.duration } end
 end }
 C_Secrets = { ShouldSpellAuraBeSecret = function() return aurasHidden end }
 local imbueLeft = 600000
@@ -130,7 +138,8 @@ function SetMultiCastSpell(action, id) multicast = multicast or {} multicast[act
 function GetNumTrainerServices() return #trainer end
 function GetTrainerServiceInfo(i) return trainer[i][1], "available", nil, 1, trainer[i][2] end -- as in Blizzard_TrainerUI
 function GetTrainerServiceCost(i) return trainer[i][3] end
-for i = 1, 4 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = ({ 2, 1, 3, 4 })[i] end
+-- two pages: Call of the Elements and Call of the Ancestors; the id is the page's offset plus the totem slot
+for i = 1, 8 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = (i > 4 and 4 or 0) + ({ 2, 1, 3, 4 })[(i - 1) % 4 + 1] end
 MultiCastActionBarFrame = CreateFrame("Frame", nil, UIParent)
 function methods:SetParent(parent) self.parent = parent end
 function methods:GetParent() return self.parent end
@@ -470,6 +479,180 @@ check(not ShamanPilotWeaponBar.shown, "weapon bar can be hidden")
 SP.db.weaponBar = true
 SP.SettingsChanged()
 
+-- A click as the client runs it: the secure wrap first (in an environment
+-- without globals, as in the restricted one), then the hooks.
+local function click(frame, mouse)
+    for _, down in ipairs({ true, false }) do
+        local wrap = frame.wrapped and frame.wrapped.OnClick
+        local go = true
+        if wrap then
+            local env = { self = frame, owner = wrap.header, button = mouse, down = down }
+            local chunk
+            if setfenv then
+                chunk = assert(loadstring(wrap.pre))
+                setfenv(chunk, env)
+            else
+                chunk = assert(_G.load(wrap.pre, "snippet", "t", env))
+            end
+            go = chunk() ~= false
+        end
+        if go and frame.hooks.OnClick then frame.hooks.OnClick(frame, mouse, down) end
+    end
+end
+local function flyoutTotem(slot, name)
+    for index = 1, 7 do
+        local button = _G["ShamanPilotFlyout" .. slot .. "Totem" .. index]
+        if button.shown and button.entry and button.entry.name == name then return button end
+    end
+end
+
+-- right click in a fold-out: pick the totem without dropping it
+SP.db.activeSet = "free"
+SP.db.sets.free = { [2] = "Stoneskin Totem" }
+SP.SettingsChanged()
+local freeIndex
+for index, entry in ipairs(SP.Sets) do if entry[1] == "free" then freeIndex = index end end
+local freeEarth = _G["ShamanPilotSlot2Set" .. freeIndex]
+local earthbind = flyoutTotem(2, "Earthbind Totem")
+check(earthbind and earthbind:GetAttribute("type2") == "pilot", "a right click in the fold-out casts nothing")
+ShamanPilotFlyout2:Show()
+click(earthbind, "RightButton")
+check(SP.db.sets.free[2] == "Earthbind Totem", "right click picks the totem for \"No set\"")
+check(freeEarth:GetAttribute("spell") == 2484 and ShamanPilotKey2:GetAttribute("spell") == 2484, "element button and key take the pick")
+check(ShamanPilotTotem2:GetAttribute("spell") == 2484, "list bar follows the pick")
+check(not ShamanPilotFlyout2.shown, "fold-out closes after the pick")
+check(SP.ChosenTotem(2).name == "Earthbind Totem", "the pick is the saved choice")
+-- a left click drops it and changes nothing else in a set of its own
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+local soloEarth = ShamanPilotSlot2Set1:GetAttribute("spell")
+click(flyoutTotem(2, "Stoneclaw Totem"), "LeftButton")
+check(ShamanPilotSlot2Set1:GetAttribute("spell") == soloEarth and (SP.db.sets.solo or {})[2] == nil, "left click leaves the set alone")
+-- in combat the secure click switches the button, the rest waits
+SP.db.activeSet = "free"
+SP.SettingsChanged()
+combat = true
+printed = nil
+local stoneclaw = flyoutTotem(2, "Stoneclaw Totem")
+click(stoneclaw, "RightButton")
+check(SP.db.sets.free[2] == "Stoneclaw Totem", "pick in combat is saved")
+check(freeEarth:GetAttribute("spell") == stoneclaw:GetAttribute("spell") and freeEarth.spell == stoneclaw.spell, "element button switches in combat")
+check(ShamanPilotTotem2:GetAttribute("spell") == 2484, "list bar keeps its attribute in combat")
+check(SP.CompactPending() and SP.ActionsPending(), "the rest waits for the end of the fight")
+check(printed and printed:find("ausgewählt"), "a short note in combat: " .. tostring(printed))
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(ShamanPilotTotem2:GetAttribute("spell") == stoneclaw:GetAttribute("spell"), "list bar follows after the fight")
+check(not SP.CompactPending(), "nothing left waiting")
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+
+-- weapon and shield fold-outs: right click picks, left click casts and keeps
+local function foldButton(kind, name)
+    for index = 1, 4 do
+        local button = _G["ShamanPilotFold" .. kind .. index]
+        if button.shown and button.entry and button.entry.name == name then return button end
+    end
+end
+local rockbiter = foldButton("weapon", "Rockbiter Weapon")
+check(rockbiter and rockbiter:GetAttribute("type2") == "pilot", "right click on an imbue casts nothing")
+click(rockbiter, "RightButton")
+check(SP.db.imbue == "Rockbiter Weapon" and ShamanPilotweaponButton:GetAttribute("spell") == rockbiter.spell, "right click picks the imbue")
+combat = true
+local flametongue = foldButton("weapon", "Flametongue Weapon")
+click(flametongue, "RightButton")
+check(SP.db.imbue == "Flametongue Weapon" and ShamanPilotweaponButton:GetAttribute("spell") == flametongue.spell, "imbue picked in combat")
+check(ShamanPilotweaponButton.spell == flametongue.spell and SP.WeaponPending(), "icon follows, the rest waits")
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(not SP.WeaponPending() and ShamanPilotweaponButton:GetAttribute("spell") == flametongue.spell, "imbue kept after the fight")
+known[408510] = true
+SP.UpdateWeaponActions()
+local water = foldButton("shield", "Water Shield")
+check(water and water:GetAttribute("type2") == "pilot", "Water Shield in the shield fold-out")
+click(water, "RightButton")
+check(SP.db.shield == "Water Shield" and ShamanPilotshieldButton:GetAttribute("spell") == 408510, "right click picks the shield")
+click(foldButton("shield", "Lightning Shield"), "LeftButton")
+check(SP.db.shield == "Lightning Shield", "left click keeps the shield as well")
+known[408510] = nil
+SP.UpdateWeaponActions()
+
+-- Call of the Ancestors: by default one bar, the second call a button in it
+local function windowRow(title)
+    for _, frame in ipairs(frames) do
+        if type(frame.title) == "table" and frame.title.text == title and frame.shown then return frame end
+    end
+end
+local function headerTab(label)
+    for _, frame in ipairs(frames) do
+        if frame.run and frame.text == label and frame.shown then return frame end
+    end
+end
+local callName = "Spell" .. SP.CALL_OF_THE_ANCESTORS
+check(SP.CallMode() == "button" and ShamanPilotBarCall2.shown and not ShamanPilotCallBar.shown, "one bar: the second call is a button in it")
+SP.db.sets.ancestors = { [2] = "Earthbind Totem", [1] = "Searing Totem" }
+SP.SettingsChanged()
+local secondCall = ShamanPilotBarCall2
+check(secondCall:GetAttribute("type") == "macro" and secondCall:GetAttribute("macrotext"):find("Spell2484"), "before level 30 one totem per click")
+check(ShamanPilotSlot2Set1:GetAttribute("spell") == 8154, "the active set keeps its own totems")
+known[SP.CALL_OF_THE_ANCESTORS] = true
+SP.SettingsChanged()
+check(secondCall:GetAttribute("type") == "spell" and secondCall:GetAttribute("spell") == SP.CALL_OF_THE_ANCESTORS, "the button casts Call of the Ancestors")
+check(multicast[132 + 4 + 2] == 2484 and multicast[132 + 2] == 8154, "page 2 of the multi-cast bar holds the call's totems, page 1 the set's")
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", SP.CALL_OF_THE_ANCESTORS)
+check(SP.CalledTotem(2, 2) == 2484 and SP.CalledTotem(2) == 8154, "each call knows what it dropped")
+check(secondCall:GetAttribute("type2") == "pilot", "a right click on the call casts nothing")
+click(secondCall, "RightButton")
+local callHead = windowRow(callName)
+check(ShamanPilotWindow.shown and callHead and callHead.detail.text:find("Erde: "), "right click opens the page of its totems")
+-- settings: a bar of its own instead
+SP.OpenWindow("settings")
+headerTab("Totem-Leiste").run()
+local modeRow = windowRow(callName)
+check(modeRow and modeRow.control and modeRow.control.text == "Eigene Leiste", "setting for the second call")
+modeRow.control.action()
+check(SP.db.callMode == "bar" and ShamanPilotCallBar.shown and not secondCall.shown, "own bar for the second call, no button in the first")
+check(ShamanPilotCallSlot2:GetAttribute("spell") == 2484 and ShamanPilotCallDrop:GetAttribute("spell") == SP.CALL_OF_THE_ANCESTORS, "the call's bar: its totems and the call")
+local function callTotem(slot, name)
+    for index = 1, 7 do
+        local button = _G["ShamanPilotCallFlyout" .. slot .. "Totem" .. index]
+        if button.shown and button.entry and button.entry.name == name then return button end
+    end
+end
+check(ShamanPilotCallSlot2.wrapped.OnClick.header == ShamanPilotCallFlyout2, "right click on the call's element opens its fold-out")
+ShamanPilotCallFlyout2:Show()
+local claw = callTotem(2, "Stoneclaw Totem")
+click(claw, "RightButton")
+check(SP.db.sets.ancestors[2] == "Stoneclaw Totem" and ShamanPilotCallSlot2:GetAttribute("spell") == claw.spell, "right click picks for the call")
+check(not ShamanPilotCallFlyout2.shown and ShamanPilotSlot2Set1:GetAttribute("spell") == 8154 and ShamanPilotKey2:GetAttribute("spell") == 8154, "the set and the key stay as they were")
+check(multicast[138] == claw.spell, "the call drops the new pick")
+-- in combat: the button switches at once, the call after the fight
+combat = true
+printed = nil
+local skin = callTotem(2, "Stoneskin Totem")
+click(skin, "RightButton")
+check(ShamanPilotCallSlot2:GetAttribute("spell") == skin.spell and ShamanPilotCallSlot2.spell == skin.spell, "the call's button switches in combat")
+check(multicast[138] == claw.spell and SP.CompactPending(), "the call waits for the end of the fight")
+check(printed and printed:find(callName), "the note names the call: " .. tostring(printed))
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(multicast[138] == skin.spell, "the call follows after the fight")
+-- the call's bar shows the timers also without the totem bar
+SP.db.compactBar = false
+SP.SettingsChanged()
+totems[2] = { name = "Totem", start = now - 10, duration = 120 }
+SP.RefreshCompact()
+check(ShamanPilotCallSlot2.time.text == "1:50", "timer on the call's bar: " .. tostring(ShamanPilotCallSlot2.time.text))
+totems[2] = nil
+SP.db.compactBar = true
+SP.OpenWindow("settings")
+windowRow(callName).control.action()
+check(SP.db.callMode == "off" and not ShamanPilotCallBar.shown and not secondCall.shown, "the second call can be switched off")
+SP.db.callMode = nil
+known[SP.CALL_OF_THE_ANCESTORS] = nil
+SP.SettingsChanged()
+ShamanPilotWindow:Hide()
+
 -- out of combat: replacing a totem reports the slot empty for a moment
 local delayed = {}
 local realAfter = C_Timer.After
@@ -624,6 +807,62 @@ check(not ShamanPilotStock17057.shown, "no tile for a spell you don't have")
 bags[17058] = 20
 core.scripts.OnEvent(core, "BAG_UPDATE_DELAYED")
 pass(20)
+
+-- fish oil and fish scales: a click casts their spell, the tile shows how long it runs
+local savedShowBar = SP.db.showBar
+SP.db.showBar, SP.db.barReagents = true, true
+SP.SettingsChanged()
+local oil = ShamanPilotStock17058
+check(oil:GetAttribute("type") == "spell" and oil:GetAttribute("spell") == 546 and oil:GetAttribute("unit") == "player", "fish oil tile casts Water Walking on you")
+check(ShamanPilotStock17057:GetAttribute("type") == nil, "no cast without Water Breathing")
+check(_G["ShamanPilotStock" .. SP.ANKH]:GetAttribute("type") == nil, "the Ankh tile casts nothing")
+check(oil.wait.text == "", "no timer without the buff")
+buffAuras[546] = { left = 300, duration = 600 }
+SP.RefreshBar()
+check(oil.wait.text == "5:00" and oil.wait.color[1] < .6, "green timer while Water Walking runs: " .. tostring(oil.wait.text))
+check(SP.db.buffDurations[546] == 600, "length learned from the buff")
+-- in combat the buff is hidden: the own clock runs from the cast
+buffAuras[546] = nil
+aurasHidden, combat = true, true
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 546)
+now = now + 60
+SP.RefreshBar()
+check(oil.wait.text == "9:00", "own clock in combat: " .. tostring(oil.wait.text))
+SP.db.barReagents = false
+SP.RefreshBar()
+check(oil.shown, "secure tiles are not hidden in combat")
+SP.db.barReagents = true
+core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "WOUND")
+SP.RefreshBar()
+check(oil.wait.text == "", "a hit ends Water Walking")
+check(oil:GetAttribute("type2") == "pilot", "a right click on the tile casts nothing")
+-- cast on a party member: no clock for you
+UnitExists = function(unit) return unit == "target" end
+UnitIsUnit = function() return false end
+UnitIsFriend = function() return true end
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 546)
+SP.RefreshBar()
+check(oil.wait.text == "", "Water Walking on a friend starts no timer on your tile")
+oil.hooks.OnClick(oil, "LeftButton", false)
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 546)
+SP.RefreshBar()
+check(oil.wait.text == "10:00", "from the tile it goes on you, whatever the target")
+core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "WOUND")
+UnitExists, UnitIsUnit, UnitIsFriend = nil, nil, nil
+now = now + 2
+-- spell hidden too: the clicked tile tells
+issecretvalue = function(value) return value == "secret" end
+oil.hooks.OnClick(oil, "LeftButton", false)
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", "secret")
+SP.RefreshBar()
+check(oil.wait.text == "10:00", "clicked tile starts the clock: " .. tostring(oil.wait.text))
+issecretvalue = nil
+aurasHidden, combat = false, false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+SP.RefreshBar()
+check(oil.wait.text == "", "after the fight the client tells again: no buff")
+SP.db.showBar = savedShowBar
+SP.SettingsChanged()
 SP.PreviewNotices()
 check(ShamanPilotNotices.shown and notice("shield") and notice("item17058"), "examples from the settings")
 pass()

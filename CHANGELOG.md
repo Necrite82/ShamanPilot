@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Ausklappleisten: Ein Rechtsklick auf ein Totem wählt es für das Element aus, ohne es zu legen. Gilt für das aktive Set, also auch für „Kein Set“. Linksklick legt das Totem wie bisher.
+- Waffenverzauberung und Schild: Rechtsklick in der Ausklappleiste wählt nur aus, Linksklick wirkt und merkt es sich wie bisher.
+- Im Kampf übernimmt der Knopf die Auswahl sofort, „Alle legen“ und die Liste folgen nach dem Kampf.
+- Ruf der Urahnen mit eigenen vier Totems: als zweiter Knopf in der einzelnen Totem-Leiste (Standard, Rechtsklick wählt die Totems) oder als eigene Leiste mit Ausklappleisten, einstellbar unter Einstellungen, Totem-Leiste. Vor Stufe 30 legt er die vier nacheinander.
+- Fischöl und Glänzende Fischschuppen in der Totem-Liste sind klickbar: Ein Klick wirkt Wasserwandeln bzw. Wasseratmung auf dich. Solange der Buff läuft, steht die Restzeit grün auf dem Symbol, im Kampf nach eigener Uhr ab dem Wirken.
+
 ## 1.0.0
 
 Erste Version. Was drin ist, steht in [docs/RELEASE_1.0.0.md](docs/RELEASE_1.0.0.md).
