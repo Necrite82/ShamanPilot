@@ -5,6 +5,7 @@
 - Ausklappleisten: Ein Rechtsklick auf ein Totem wählt es für das Element aus, ohne es zu legen. Gilt für das aktive Set, also auch für „Kein Set“. Linksklick legt das Totem wie bisher.
 - Waffenverzauberung und Schild: Rechtsklick in der Ausklappleiste wählt nur aus, Linksklick wirkt und merkt es sich wie bisher.
 - Im Kampf übernimmt der Knopf die Auswahl sofort, „Alle legen“ und die Liste folgen nach dem Kampf.
+- Fischöl und Glänzende Fischschuppen in der Totem-Leiste sind klickbar: Ein Klick wirkt Wasserwandeln bzw. Wasseratmung auf dich. Solange der Buff läuft, steht die Restzeit grün auf dem Symbol, im Kampf nach eigener Uhr ab dem Wirken.
 
 ## 1.0.0
 

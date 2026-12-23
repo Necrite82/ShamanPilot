@@ -110,13 +110,62 @@ end
 
 -- Water Breathing takes Shiny Fish Scales, Water Walking takes Fish Oil
 SP.Reagents = { { item = 17057, spell = 131, entry = "Water Breathing" }, { item = 17058, spell = 546, entry = "Water Walking" } }
+local WATER_WALKING = 546
+
+-- Water Breathing and Water Walking on you. Out of combat the client tells
+-- how long they last; in a fight it may hide the buff, then the time runs
+-- from the cast, with the length learned before or read from the spell.
+local buffs = {}
+
+function SP.BuffCast(id)
+    if not id then return end
+    for _, reagent in ipairs(SP.Reagents) do
+        if reagent.spell == id then
+            local known = type(SP.db.buffDurations) == "table" and SP.db.buffDurations[id]
+            buffs[id] = { ends = SP.Now() + (known or SP.TotemLasts(id, 600)) }
+        end
+    end
+end
+
+-- any damage ends Water Walking; while the buff is hidden, a hit ends the own clock
+function SP.BuffHit()
+    if hiddenAura(WATER_WALKING) then buffs[WATER_WALKING] = nil end
+end
+
+-- is the buff up, and how many seconds are left (nil if the client does not say)
+function SP.BuffLeft(id)
+    local api = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    local own = buffs[id]
+    if api and not hiddenAura(id) then
+        local aura = Call(api, id)
+        if type(aura) ~= "table" then
+            buffs[id] = nil
+            return false
+        end
+        local expires, duration = Number(aura.expirationTime), Number(aura.duration)
+        if duration and duration > 0 then
+            SP.db.buffDurations = type(SP.db.buffDurations) == "table" and SP.db.buffDurations or {}
+            SP.db.buffDurations[id] = duration
+        end
+        if expires and expires > 0 then
+            buffs[id] = { ends = expires }
+            return true, math.max(0, expires - SP.Now())
+        end
+        return true, own and own.ends > SP.Now() and own.ends - SP.Now() or nil
+    end
+    if own and own.ends > SP.Now() then return true, own.ends - SP.Now() end
+    buffs[id] = nil
+    return false
+end
 
 function SP.ReagentState()
     local list = {}
     for _, reagent in ipairs(SP.Reagents) do
         local count = Number(Call(C_Item and C_Item.GetItemCount, reagent.item)) or Number(Call(GetItemCount, reagent.item)) or 0
+        local active, left = SP.BuffLeft(reagent.spell)
         list[#list + 1] = {
             item = reagent.item, spell = reagent.spell, count = count, known = SP.Knows(reagent.spell),
+            active = active, buffLeft = left,
             level = SP.Entry(reagent.entry) and SP.FirstLevel(SP.Entry(reagent.entry)) or 1,
             name = SP.Text(Call(C_Item and C_Item.GetItemNameByID, reagent.item)) or SP.SpellName(reagent.spell, tostring(reagent.item)),
             icon = Call(C_Item and C_Item.GetItemIconByID, reagent.item),

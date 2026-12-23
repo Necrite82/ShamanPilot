@@ -270,6 +270,7 @@ SP.Translations[locale] = {
     ["Out of %s!"] = "¡Sin %s!",
     ["This vendor sells it."] = "Este vendedor lo tiene.",
     ["Ready in %s"] = "Listo en %s",
+    ["Active"] = "Activo", ["Active, %s left"] = "Activo, quedan %s", ["Click: cast %s on yourself."] = "Clic: lanzar %s sobre ti.",
     ["Drag me to where you want the warnings."] = "Arrástrame adonde quieras los avisos.",
     ["Large warnings on the screen"] = "Avisos grandes en pantalla",
     ["With a big icon. What is missing in a fight stays up until you renew it."] = "Con un icono grande. Lo que falte en combate se queda visible hasta que lo renueves.",

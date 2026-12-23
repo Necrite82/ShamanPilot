@@ -109,9 +109,12 @@ C_Spell = {
 }
 C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
 local shieldAura, aurasHidden = { id = 905, applications = 3, left = 400 }, false
+local buffAuras = {}
 C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
     if aurasHidden then return nil end
     if shieldAura and id == shieldAura.id then return { applications = shieldAura.applications, expirationTime = now + shieldAura.left } end
+    local buff = buffAuras[id]
+    if buff then return { expirationTime = now + buff.left, duration = buff.duration } end
 end }
 C_Secrets = { ShouldSpellAuraBeSecret = function() return aurasHidden end }
 local imbueLeft = 600000
@@ -727,6 +730,47 @@ check(not ShamanPilotStock17057.shown, "no tile for a spell you don't have")
 bags[17058] = 20
 core.scripts.OnEvent(core, "BAG_UPDATE_DELAYED")
 pass(20)
+
+-- fish oil and fish scales: a click casts their spell, the tile shows how long it runs
+local savedShowBar = SP.db.showBar
+SP.db.showBar, SP.db.barReagents = true, true
+SP.SettingsChanged()
+local oil = ShamanPilotStock17058
+check(oil:GetAttribute("type") == "spell" and oil:GetAttribute("spell") == 546 and oil:GetAttribute("unit") == "player", "fish oil tile casts Water Walking on you")
+check(ShamanPilotStock17057:GetAttribute("type") == nil, "no cast without Water Breathing")
+check(_G["ShamanPilotStock" .. SP.ANKH]:GetAttribute("type") == nil, "the Ankh tile casts nothing")
+check(oil.wait.text == "", "no timer without the buff")
+buffAuras[546] = { left = 300, duration = 600 }
+SP.RefreshBar()
+check(oil.wait.text == "5:00" and oil.wait.color[1] < .6, "green timer while Water Walking runs: " .. tostring(oil.wait.text))
+check(SP.db.buffDurations[546] == 600, "length learned from the buff")
+-- in combat the buff is hidden: the own clock runs from the cast
+buffAuras[546] = nil
+aurasHidden, combat = true, true
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 546)
+now = now + 60
+SP.RefreshBar()
+check(oil.wait.text == "9:00", "own clock in combat: " .. tostring(oil.wait.text))
+SP.db.barReagents = false
+SP.RefreshBar()
+check(oil.shown, "secure tiles are not hidden in combat")
+SP.db.barReagents = true
+core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "WOUND")
+SP.RefreshBar()
+check(oil.wait.text == "", "a hit ends Water Walking")
+-- spell hidden too: the clicked tile tells
+issecretvalue = function(value) return value == "secret" end
+oil.hooks.OnClick(oil, "LeftButton", false)
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", "secret")
+SP.RefreshBar()
+check(oil.wait.text == "10:00", "clicked tile starts the clock: " .. tostring(oil.wait.text))
+issecretvalue = nil
+aurasHidden, combat = false, false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+SP.RefreshBar()
+check(oil.wait.text == "", "after the fight the client tells again: no buff")
+SP.db.showBar = savedShowBar
+SP.SettingsChanged()
 SP.PreviewNotices()
 check(ShamanPilotNotices.shown and notice("shield") and notice("item17058"), "examples from the settings")
 pass()

@@ -78,7 +78,7 @@ local visit = 0 -- counts loading screens, so a check that was waiting does not 
 
 -- How long a totem lasts: measured out of combat, else read from the spell's
 -- description ("Hält 5 Min. lang an", "Lasts 2 min"), else two minutes.
-local function lasts(spell)
+local function lasts(spell, fallback)
     local known = SP.db.totemDurations[spell]
     if known then return known end
     local text = SP.Text(Call(C_Spell and C_Spell.GetSpellDescription, spell)) or ""
@@ -92,7 +92,7 @@ local function lasts(spell)
         local seconds = part:match(lead .. "(%d+)%s*[Ss]e[ck]") or part:match(lead .. "(%d+)%s*s[%s%.,]")
         return seconds and tonumber(seconds)
     end
-    return read(tail) or read(text, true) or 120
+    return read(tail) or read(text, true) or fallback or 120
 end
 
 SP.TotemLasts = lasts

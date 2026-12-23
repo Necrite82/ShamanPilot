@@ -183,6 +183,7 @@ SP.Translations.deDE = {
     ["Out of %s!"] = "%s aufgebraucht!",
     ["This vendor sells it."] = "Gibt es bei diesem Händler.",
     ["Ready in %s"] = "Bereit in %s",
+    ["Active"] = "Aktiv", ["Active, %s left"] = "Aktiv, noch %s", ["Click: cast %s on yourself."] = "Klick: %s auf dich wirken.",
     ["Drag me to where you want the warnings."] = "Zieh mich dahin, wo du die Warnungen haben willst.",
     ["Large warnings on the screen"] = "Große Warnungen auf dem Bildschirm",
     ["With a big icon. What is missing in a fight stays up until you renew it."] = "Mit großem Symbol. Was im Kampf fehlt, bleibt stehen, bis du es erneuerst.",
