@@ -12,6 +12,7 @@ SP.Elements = {
 SP.SlotOrder = { 2, 1, 3, 4 }
 
 SP.CALL_OF_THE_ELEMENTS = 66842
+SP.CALL_OF_THE_ANCESTORS = 66843
 SP.TOTEMIC_RECALL = 36936
 SP.TOTEMIC_CALL = 437009 -- brings the standing totems to you
 SP.REINCARNATION = 20608

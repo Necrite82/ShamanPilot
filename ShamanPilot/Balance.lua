@@ -139,14 +139,15 @@ local called = -10
 function SP.BillCast(spell)
     spell = Number(spell)
     if not spell then return end
-    if spell == SP.CALL_OF_THE_ELEMENTS then
+    if spell == SP.CALL_OF_THE_ELEMENTS or spell == SP.CALL_OF_THE_ANCESTORS then
         called = SP.Now()
+        local page = spell == SP.CALL_OF_THE_ELEMENTS and 1 or 2
         for _, slot in ipairs(SP.SlotOrder) do
-            local id = SP.CalledTotem(slot)
+            local id = SP.CalledTotem(slot, page)
             if id then billTotem(slot, SP.TotemBySpell[id], id) end
         end
     elseif SP.TotemBySpell[spell] and SP.Now() - called < 1 then
-        return -- one of the four that Call of the Elements has dropped, billed already
+        return -- one of the four that a call has dropped, billed already
     elseif spell == SP.TOTEMIC_RECALL then
         local text = SP.Text(Call(C_Spell and C_Spell.GetSpellDescription, spell)) or ""
         local share = (tonumber(text:match("(%d+)%s*%%")) or 25) / 100

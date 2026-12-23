@@ -138,7 +138,8 @@ function SetMultiCastSpell(action, id) multicast = multicast or {} multicast[act
 function GetNumTrainerServices() return #trainer end
 function GetTrainerServiceInfo(i) return trainer[i][1], "available", nil, 1, trainer[i][2] end -- as in Blizzard_TrainerUI
 function GetTrainerServiceCost(i) return trainer[i][3] end
-for i = 1, 4 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = ({ 2, 1, 3, 4 })[i] end
+-- two pages: Call of the Elements and Call of the Ancestors; the id is the page's offset plus the totem slot
+for i = 1, 8 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = (i > 4 and 4 or 0) + ({ 2, 1, 3, 4 })[(i - 1) % 4 + 1] end
 MultiCastActionBarFrame = CreateFrame("Frame", nil, UIParent)
 function methods:SetParent(parent) self.parent = parent end
 function methods:GetParent() return self.parent end
@@ -575,6 +576,82 @@ click(foldButton("shield", "Lightning Shield"), "LeftButton")
 check(SP.db.shield == "Lightning Shield", "left click keeps the shield as well")
 known[408510] = nil
 SP.UpdateWeaponActions()
+
+-- Call of the Ancestors: by default one bar, the second call a button in it
+local function windowRow(title)
+    for _, frame in ipairs(frames) do
+        if type(frame.title) == "table" and frame.title.text == title and frame.shown then return frame end
+    end
+end
+local function headerTab(label)
+    for _, frame in ipairs(frames) do
+        if frame.run and frame.text == label and frame.shown then return frame end
+    end
+end
+local callName = "Spell" .. SP.CALL_OF_THE_ANCESTORS
+check(SP.CallMode() == "button" and ShamanPilotBarCall2.shown and not ShamanPilotCallBar.shown, "one bar: the second call is a button in it")
+SP.db.sets.ancestors = { [2] = "Earthbind Totem", [1] = "Searing Totem" }
+SP.SettingsChanged()
+local secondCall = ShamanPilotBarCall2
+check(secondCall:GetAttribute("type") == "macro" and secondCall:GetAttribute("macrotext"):find("Spell2484"), "before level 30 one totem per click")
+check(ShamanPilotSlot2Set1:GetAttribute("spell") == 8154, "the active set keeps its own totems")
+known[SP.CALL_OF_THE_ANCESTORS] = true
+SP.SettingsChanged()
+check(secondCall:GetAttribute("type") == "spell" and secondCall:GetAttribute("spell") == SP.CALL_OF_THE_ANCESTORS, "the button casts Call of the Ancestors")
+check(multicast[132 + 4 + 2] == 2484 and multicast[132 + 2] == 8154, "page 2 of the multi-cast bar holds the call's totems, page 1 the set's")
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", SP.CALL_OF_THE_ANCESTORS)
+check(SP.CalledTotem(2, 2) == 2484 and SP.CalledTotem(2) == 8154, "each call knows what it dropped")
+check(secondCall:GetAttribute("type2") == "pilot", "a right click on the call casts nothing")
+click(secondCall, "RightButton")
+local callHead = windowRow(callName)
+check(ShamanPilotWindow.shown and callHead and callHead.detail.text:find("Erde: "), "right click opens the page of its totems")
+-- settings: a bar of its own instead
+SP.OpenWindow("settings")
+headerTab("Totem-Leiste").run()
+local modeRow = windowRow(callName)
+check(modeRow and modeRow.control and modeRow.control.text == "Eigene Leiste", "setting for the second call")
+modeRow.control.action()
+check(SP.db.callMode == "bar" and ShamanPilotCallBar.shown and not secondCall.shown, "own bar for the second call, no button in the first")
+check(ShamanPilotCallSlot2:GetAttribute("spell") == 2484 and ShamanPilotCallDrop:GetAttribute("spell") == SP.CALL_OF_THE_ANCESTORS, "the call's bar: its totems and the call")
+local function callTotem(slot, name)
+    for index = 1, 7 do
+        local button = _G["ShamanPilotCallFlyout" .. slot .. "Totem" .. index]
+        if button.shown and button.entry and button.entry.name == name then return button end
+    end
+end
+check(ShamanPilotCallSlot2.wrapped.OnClick.header == ShamanPilotCallFlyout2, "right click on the call's element opens its fold-out")
+ShamanPilotCallFlyout2:Show()
+local claw = callTotem(2, "Stoneclaw Totem")
+click(claw, "RightButton")
+check(SP.db.sets.ancestors[2] == "Stoneclaw Totem" and ShamanPilotCallSlot2:GetAttribute("spell") == claw.spell, "right click picks for the call")
+check(not ShamanPilotCallFlyout2.shown and ShamanPilotSlot2Set1:GetAttribute("spell") == 8154 and ShamanPilotKey2:GetAttribute("spell") == 8154, "the set and the key stay as they were")
+check(multicast[138] == claw.spell, "the call drops the new pick")
+-- in combat: the button switches at once, the call after the fight
+combat = true
+printed = nil
+local skin = callTotem(2, "Stoneskin Totem")
+click(skin, "RightButton")
+check(ShamanPilotCallSlot2:GetAttribute("spell") == skin.spell and ShamanPilotCallSlot2.spell == skin.spell, "the call's button switches in combat")
+check(multicast[138] == claw.spell and SP.CompactPending(), "the call waits for the end of the fight")
+check(printed and printed:find(callName), "the note names the call: " .. tostring(printed))
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(multicast[138] == skin.spell, "the call follows after the fight")
+-- the call's bar shows the timers also without the totem bar
+SP.db.compactBar = false
+SP.SettingsChanged()
+totems[2] = { name = "Totem", start = now - 10, duration = 120 }
+SP.RefreshCompact()
+check(ShamanPilotCallSlot2.time.text == "1:50", "timer on the call's bar: " .. tostring(ShamanPilotCallSlot2.time.text))
+totems[2] = nil
+SP.db.compactBar = true
+SP.OpenWindow("settings")
+windowRow(callName).control.action()
+check(SP.db.callMode == "off" and not ShamanPilotCallBar.shown and not secondCall.shown, "the second call can be switched off")
+SP.db.callMode = nil
+known[SP.CALL_OF_THE_ANCESTORS] = nil
+SP.SettingsChanged()
+ShamanPilotWindow:Hide()
 
 -- out of combat: replacing a totem reports the slot empty for a moment
 local delayed = {}

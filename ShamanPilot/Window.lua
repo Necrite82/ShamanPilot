@@ -301,24 +301,35 @@ local function setRows(set)
     end
 end
 
+local function callName()
+    return SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors"))
+end
+
 local function totemsPage()
     local set = U.set or SP.ActiveSet()
-    if not SP.SetEntry(set) then set = SP.ActiveSet() U.set = set end
+    local call = set == SP.CALL_SET
+    if not call and not SP.SetEntry(set) then set = SP.ActiveSet() U.set = set end
     local active = set == SP.ActiveSet()
-    local name = SP.SetName(SP.SetEntry(set))
     local chosen = {}
     for _, slot in ipairs(SP.SlotOrder) do
         local entry = SP.ChosenTotem(slot, set)
         chosen[#chosen + 1] = SP.ElementName(slot) .. ": " .. (entry and SP.DisplayName(entry) or "–")
     end
-    row(fmt(L("Set: %s"), name), table.concat(chosen, " · "), {
-        button = active and L("Active set") or L("Use this set"), pressed = active,
-        action = function()
-            SP.db.activeSet = set
-            SP.SettingsChanged()
-        end,
-    })
-    setRows(set)
+    if call then
+        -- the second call is no set to switch to: it always drops these four
+        local level = SP.Knows(SP.CALL_OF_THE_ANCESTORS) and "" or " " .. fmt(L("from level %d"), 30) .. "."
+        row(callName(), table.concat(chosen, " · "))
+        row(L("Its own four totems"), L("Dropped together by the second call, whatever set is active.") .. level)
+    else
+        row(fmt(L("Set: %s"), SP.SetName(SP.SetEntry(set))), table.concat(chosen, " · "), {
+            button = active and L("Active set") or L("Use this set"), pressed = active,
+            action = function()
+                SP.db.activeSet = set
+                SP.SettingsChanged()
+            end,
+        })
+        setRows(set)
+    end
     for _, slot in ipairs(SP.SlotOrder) do
         local color = SP.Elements[slot].color
         section(SP.ElementName(slot), nil, color)
@@ -693,6 +704,7 @@ local function generalSettings()
             SP.PlaceTalentBar()
             SP.PlaceScan()
             SP.db.windowPosition, SP.db.barPosition, SP.db.compactPosition, SP.db.mapWindow = nil, nil, nil, nil
+            SP.db.callPosition = nil
             SP.db.noticePosition = nil
             SP.PlaceNotice()
             SP.db.radarPosition, SP.db.balancePosition = nil, nil
@@ -721,6 +733,20 @@ local function barSettings()
         button = L(hover and "Open on right click" or "Open on mouseover"), action = function()
             if SP.InCombat() then return end
             SP.db.flyoutHover = not hover
+            SP.SettingsChanged()
+        end,
+    })
+    -- Call of the Ancestors: in the totem bar, on a bar of its own, or not at all
+    local mode = SP.CallMode()
+    local modes = {
+        button = { "A second button in the totem bar. Right click on it: choose its four totems.", "Own bar", "bar" },
+        bar = { "A bar of its own with four totems. Right click in a fold-out picks, left click drops.", "Off", "off" },
+        off = { "Not shown.", "Button in the totem bar", "button" },
+    }
+    row(callName(), L(modes[mode][1]), {
+        button = L(modes[mode][2]), action = function()
+            if SP.InCombat() then SP.Print(L("Not possible in combat")) return end
+            SP.db.callMode = modes[mode][3]
             SP.SettingsChanged()
         end,
     })
@@ -929,6 +955,7 @@ local function renderChrome()
         if area.key == "totems" then
             subs = {}
             for _, entry in ipairs(SP.Sets) do subs[#subs + 1] = { SP.SetName(entry), "totems", entry[1], plain = true } end
+            if SP.CallMode() ~= "off" then subs[#subs + 1] = { callName(), "totems", SP.CALL_SET, plain = true } end
         end
         for _, sub in ipairs(subs) do
             list[#list + 1] = { label = sub[1], on = subActive(sub), run = function() openSub(sub) end }
@@ -1151,8 +1178,8 @@ function SP.CreateWindow()
 end
 
 -- the totem page with the active set, not the one looked at last
-function SP.OpenTotems()
-    U.set = nil
+function SP.OpenTotems(set)
+    U.set = set
     SP.OpenWindow("totems")
 end
 

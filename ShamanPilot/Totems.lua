@@ -7,6 +7,8 @@ SP.MAX_SETS = 8
 -- "No set" just follows you: each element drops the totem you placed last.
 local BUILT_IN = { { "solo", "Solo" }, { "group", "Group" }, { "heal", "Healing" }, { "free", "No set" } }
 SP.Sets = {}
+-- the four totems of Call of the Ancestors: a set of their own, never the active one
+SP.CALL_SET = "ancestors"
 
 function SP.RebuildSets()
     wipe(SP.Sets)
@@ -68,6 +70,7 @@ local defaults = {
     group = { [2] = "Strength of Earth Totem", [1] = "Flametongue Totem", [3] = "Mana Spring Totem", [4] = "Grace of Air Totem" },
     heal = { [2] = "Tremor Totem", [1] = "Flametongue Totem", [3] = "Mana Spring Totem", [4] = "Grounding Totem" },
 }
+defaults[SP.CALL_SET] = defaults.group
 
 local placed = {}
 local dropped = {}
@@ -113,16 +116,17 @@ local function playerSpot()
 end
 
 -- UNIT_SPELLCAST_SUCCEEDED: remember where a totem went down. Call of the
--- Elements drops all four at once.
+-- Elements and Call of the Ancestors drop all four at once.
 function SP.TotemCast(spell)
     spell = SP.Number(spell)
     if not spell then return end
     local spot = playerSpot()
-    if spell == SP.CALL_OF_THE_ELEMENTS then
+    if spell == SP.CALL_OF_THE_ELEMENTS or spell == SP.CALL_OF_THE_ANCESTORS then
+        local page = spell == SP.CALL_OF_THE_ELEMENTS and 1 or 2
         for slot = 1, 4 do
             dropped[slot] = spot and { x = spot.x, y = spot.y, instance = spot.instance, any = true }
             -- what lies on Blizzard's bar: a set chosen in combat is not there yet
-            record(slot, SP.CalledTotem(slot))
+            record(slot, SP.CalledTotem(slot, page))
         end
         return
     end
@@ -350,19 +354,21 @@ function SP.FollowTotem(slot, spell)
     end
 end
 
--- A right click in a fold-out picks the totem for the active set without
--- dropping it. In combat the element's button already has it (secure click);
--- Drop all and the list bar only follow after the fight.
-function SP.PickTotem(slot, entry)
+-- A right click in a fold-out picks the totem without dropping it: for the
+-- active set, or on the bar of Call of the Ancestors for that call. In combat
+-- the element's button already has it (secure click); the calls and the list
+-- bar only follow after the fight.
+function SP.PickTotem(slot, entry, set)
     if not entry or entry.slot ~= slot then return end
-    SP.SetTotemChoice(SP.ActiveSet(), slot, entry.name)
+    SP.SetTotemChoice(set or SP.ActiveSet(), slot, entry.name)
     if not SP.InCombat() then
         SP.SettingsChanged()
         return
     end
-    SP.ShowPickedTotem(slot)
+    SP.ShowPickedTotem(slot, set)
     SP.UpdateBarActions()
-    SP.Print(string.format(L("%s picked. Drop all uses it after the fight."), SP.DisplayName(entry)))
+    local call = set == SP.CALL_SET and SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors")) or L("Drop all")
+    SP.Print(string.format(L("%s picked. %s uses it after the fight."), SP.DisplayName(entry), call))
 end
 
 -- they all go when you die: nobody destroyed them

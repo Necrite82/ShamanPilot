@@ -22,6 +22,9 @@ local bar, switch, all, recall
 local buttons = {}
 local keys = {}
 local flyouts = {}
+-- Call of the Ancestors: a second button in this bar, or a bar of its own
+local second, callBar, callDrop
+local callButtons, callFlyouts = {}, {}
 local FLYOUT = 7
 local pending = false
 local elapsed = 0
@@ -90,8 +93,46 @@ local function arrange()
     local items = { { switch } }
     for _, slot in ipairs(SP.SlotOrder) do items[#items + 1] = buttons[slot] end
     items[#items + 1] = { all, gap = 4 }
+    if SP.CallMode() == "button" then items[#items + 1] = { second } end
     items[#items + 1] = { recall }
     SP.ArrangeBar(bar, items, SIZE, GAP)
+end
+
+local function arrangeCall()
+    local items = {}
+    for _, slot in ipairs(SP.SlotOrder) do items[#items + 1] = { callButtons[slot] } end
+    items[#items + 1] = { callDrop, gap = 4 }
+    SP.ArrangeBar(callBar, items, SIZE, GAP)
+end
+
+-- where Call of the Ancestors goes: "button" in this bar (the default), a "bar" of its own, or "off"
+function SP.CallMode()
+    local mode = SP.db and SP.db.callMode
+    if mode == "bar" or mode == "off" then return mode end
+    return "button"
+end
+
+-- The call button: Call of the Ancestors once it is learned, before that its
+-- four totems one per click.
+local function fillCall(button)
+    local names = {}
+    for _, slot in ipairs(SP.SlotOrder) do
+        local _, id = SP.ChosenTotem(slot, SP.CALL_SET)
+        if id then names[#names + 1] = SP.SpellName(id) end
+    end
+    button.icon:SetTexture(SP.SpellIcon(SP.CALL_OF_THE_ANCESTORS) or 134400)
+    if SP.Knows(SP.CALL_OF_THE_ANCESTORS) then
+        button:SetAttribute("type", "spell")
+        button:SetAttribute("spell", SP.CALL_OF_THE_ANCESTORS)
+        button.spell = SP.CALL_OF_THE_ANCESTORS
+    else
+        button:SetAttribute("type", #names > 0 and "macro" or nil)
+        button:SetAttribute("macrotext", "/castsequence reset=combat/15 " .. table.concat(names, ", "))
+        button.spell = nil
+    end
+    button.title = SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors"))
+    button.totems = #names > 0 and table.concat(names, ", ") or nil
+    button.icon:SetDesaturated(button:GetAttribute("type") == nil)
 end
 
 function SP.UpdateCompactActions()
@@ -176,15 +217,41 @@ function SP.UpdateCompactActions()
     recall.spell = SP.TOTEMIC_RECALL
     recall.icon:SetTexture(SP.SpellIcon(SP.TOTEMIC_RECALL) or 134400)
     recall.icon:SetDesaturated(not known)
+    local mode = SP.CallMode()
+    second:SetShown(mode == "button")
+    fillCall(second)
+    second.hint = (second.spell and L("Drops the four totems chosen for this call.") or L("One totem per click. From level 30 Call of the Ancestors drops all four at once."))
+        .. " " .. L("Right click: choose its totems.")
+    callBar:SetShown(mode == "bar")
+    callBar:SetScale(SP.db.callScale or 1)
+    SP.KeepHandles(callBar)
+    arrangeCall()
+    callBar.grip:SetShown(not SP.db.lockBar)
+    callBar.head.back:SetShown(not SP.db.lockBar)
+    callBar.head.hint:SetShown(not SP.db.lockBar and not SP.Vertical())
+    for _, slot in ipairs(SP.SlotOrder) do
+        local button = callButtons[slot]
+        local totem, id = SP.ChosenTotem(slot, SP.CALL_SET)
+        button.spell, button.entry = id, totem
+        button:SetAttribute("type", id and "spell" or nil)
+        button:SetAttribute("spell", id)
+        button.icon:SetTexture(id and SP.SpellIcon(id) or 134400)
+        button.icon:SetDesaturated(id == nil)
+        button.title = not id and SP.ElementName(slot) or nil
+        button.hint = id and L("Left click: drop totem. Right click: all totems of this element.") or L("not learned yet")
+    end
+    fillCall(callDrop)
+    callDrop.hint = callDrop.spell and L("Drops the four totems chosen for this call.")
+        or L("One totem per click. From level 30 Call of the Ancestors drops all four at once.")
     paintSwitch()
     SP.RefreshCompact()
 end
 
 -- Fill each element's fold-out with every totem of that element you know,
 -- highest rank, and open it upwards or downwards.
-function SP.LayoutFlyouts()
+local function layoutFlyouts(list, anchorOf, holder)
     for _, slot in ipairs(SP.SlotOrder) do
-        local fly = flyouts[slot]
+        local fly = list[slot]
         local used = 0
         for _, entry in ipairs(SP.TotemsFor(slot)) do
             local _, id = SP.KnownRank(entry)
@@ -205,21 +272,26 @@ function SP.LayoutFlyouts()
         end
         local step = SIZE - 2 + GAP
         -- upwards the fold-out also spans the drag strip above the bar
-        local direction = SP.FoldDirection(bar, used * step + 24)
-        local pad = direction == "up" and (bar.head:GetHeight() + 2) or GAP
+        local direction = SP.FoldDirection(holder, used * step + 24)
+        local pad = direction == "up" and (holder.head:GetHeight() + 2) or GAP
         fly:SetAttribute("hover", SP.db.flyoutHover == true)
         fly.count = used
-        bar.direction = direction
+        holder.direction = direction
         -- bags and quests refresh the bars all the time: an open fold-out with the same totems stays open
         local ids = { direction, tostring(pad), tostring(SP.db.flyoutHover) }
         for index = 1, used do ids[#ids + 1] = tostring(fly.buttons[index].spell) end
         local signature = table.concat(ids, ":")
         if fly.signature ~= signature then
             fly.signature = signature
-            SP.ArrangeFold(fly, buttons[slot][1], fly.buttons, used, SIZE, step, pad, direction)
+            SP.ArrangeFold(fly, anchorOf(slot), fly.buttons, used, SIZE, step, pad, direction)
             fly:Hide()
         end
     end
+end
+
+function SP.LayoutFlyouts()
+    layoutFlyouts(flyouts, function(slot) return buttons[slot][1] end, bar)
+    if callBar then layoutFlyouts(callFlyouts, function(slot) return callButtons[slot] end, callBar) end
 end
 
 -- Blizzard's own totem bar is parked on a hidden frame while the single bar
@@ -247,10 +319,11 @@ end
 
 -- A totem picked in combat: the secure click already put it on the element's
 -- button, here only its icon follows. The rest waits for the end of the fight.
-function SP.ShowPickedTotem(slot)
+function SP.ShowPickedTotem(slot, set)
     if not bar or not buttons[slot] then return end
     local button = buttons[slot][setIndex(SP.ActiveSet())]
-    local entry, id = SP.ChosenTotem(slot)
+    if set == SP.CALL_SET then button = callButtons[slot] end
+    local entry, id = SP.ChosenTotem(slot, set)
     if not button or not id then return end
     button.spell, button.entry = id, entry
     button.icon:SetTexture(SP.SpellIcon(id) or 134400)
@@ -263,7 +336,9 @@ local function paintBeats()
     for _, slot in ipairs(SP.SlotOrder) do
         local share
         if SP.db.pulse then share = SP.TotemBeat(slot) end
-        for _, button in ipairs(buttons[slot]) do
+        local list = { callButtons[slot] }
+        for _, button in ipairs(buttons[slot]) do list[#list + 1] = button end
+        for _, button in ipairs(list) do
             if share and button:IsShown() then
                 button.beat:SetWidth(math.max(1, share * (SIZE - 2)))
                 button.beat:Show()
@@ -274,15 +349,9 @@ local function paintBeats()
     end
 end
 
-local function paintSlot(slot)
-    local near, total
-    if SP.db.groupRange and SP.GroupInRange then near, total = SP.GroupInRange(slot) end
-    local state = SP.TotemState(slot)
-    local out = SP.TotemOutOfRange(slot)
-    SP.RangeSeen(slot, out)
-    local color = SP.Elements[slot].color
-    local standing = SP.StandingTotem(slot, state)
-    for _, button in ipairs(buttons[slot]) do
+local function paintButton(button, slot, look)
+    local state, standing, color, near, total = look.state, look.standing, look.color, look.near, look.total
+    do
         -- the button shows what really stands; gold edge when it is not the set's totem
         local other = standing and standing ~= button.entry
         button.standing = other and standing or nil
@@ -297,7 +366,7 @@ local function paintSlot(slot)
         else
             button.border:SetColorTexture(color[1] * (state.active and 1 or .45), color[2] * (state.active and 1 or .45), color[3] * (state.active and 1 or .45), 1)
         end
-        button.range:SetShown(out)
+        button.range:SetShown(look.out)
         button.near:SetText(near and near .. "/" .. total or "")
         local full = near == total
         button.near:SetTextColor(full and .55 or 1, full and .9 or .65, full and .6 or .15)
@@ -320,14 +389,28 @@ local function paintSlot(slot)
     end
 end
 
+local function paintSlot(slot, main, extra)
+    local look = { color = SP.Elements[slot].color, state = SP.TotemState(slot), out = SP.TotemOutOfRange(slot) }
+    if SP.db.groupRange and SP.GroupInRange then look.near, look.total = SP.GroupInRange(slot) end
+    SP.RangeSeen(slot, look.out)
+    look.standing = SP.StandingTotem(slot, look.state)
+    if main then
+        for _, button in ipairs(buttons[slot]) do paintButton(button, slot, look) end
+    end
+    if extra then paintButton(callButtons[slot], slot, look) end
+end
+
 function SP.RefreshCompact()
-    if not bar or not bar:IsShown() then return end
-    for _, slot in ipairs(SP.SlotOrder) do paintSlot(slot) end
+    if not bar then return end
+    local main, extra = bar:IsShown(), callBar and callBar:IsShown()
+    if not main and not extra then return end
+    for _, slot in ipairs(SP.SlotOrder) do paintSlot(slot, main, extra) end
 end
 
 local function tooltip(self)
-    SP.BarTooltip(self, bar.direction or SP.FoldDirection(), self.inside)
+    SP.BarTooltip(self, (self.home or bar).direction or SP.FoldDirection(), self.inside)
     if self.spell then GameTooltip:SetSpellByID(self.spell) else GameTooltip:SetText(self.title or "ShamanPilot") end
+    if self.totems then GameTooltip:AddLine(self.totems, .8, .83, .86, true) end
     if self.standing then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(string.format(L("Standing now: %s"), SP.DisplayName(self.standing)), .94, .76, .3, true)
@@ -348,14 +431,29 @@ local function place()
         bar:SetPoint("BOTTOM", UIParent, "BOTTOM", SP.Vertical() and -190 or 0, 190)
     end
 end
-SP.PlaceCompactBar = function() if bar then place() end end
 
--- drag the corner to scale the bar; the top left corner stays put
-local function scaleGrip()
-    local grip = CreateFrame("Button", nil, bar)
+-- the bar of Call of the Ancestors starts above the totem bar, or beside a vertical one
+local function placeCall()
+    callBar:ClearAllPoints()
+    local spot = SP.db.callPosition
+    if type(spot) == "table" and type(spot[1]) == "string" then
+        callBar:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
+    else
+        callBar:SetPoint("BOTTOM", UIParent, "BOTTOM", SP.Vertical() and -240 or 0, SP.Vertical() and 190 or 250)
+    end
+end
+
+SP.PlaceCompactBar = function()
+    if bar then place() end
+    if callBar then placeCall() end
+end
+
+-- drag the corner to scale a bar; the top left corner stays put
+local function scaleGrip(frame, scaleKey, positionKey, rearrange)
+    local grip = CreateFrame("Button", nil, frame)
     grip:SetSize(12, 12)
-    grip:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 6, -6)
-    grip:SetFrameLevel((bar:GetFrameLevel() or 1) + 10)
+    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 6, -6)
+    grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 10)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     local function cursor()
@@ -365,23 +463,23 @@ local function scaleGrip()
     end
     grip:SetScript("OnMouseDown", function(_, mouse)
         if mouse ~= "LeftButton" or SP.db.lockBar or SP.InCombat() then return end
-        local left, top = SP.Number(bar:GetLeft()), SP.Number(bar:GetTop())
+        local left, top = SP.Number(frame:GetLeft()), SP.Number(frame:GetTop())
         if not left or not top then return end
-        local current = bar:GetScale()
+        local current = frame:GetScale()
         grip.left, grip.top = left * current, top * current
-        grip.width, grip.height = bar:GetWidth(), bar:GetHeight()
+        grip.width, grip.height = frame:GetWidth(), frame:GetHeight()
         grip.sizing = true
         grip:SetScript("OnUpdate", function()
             if SP.InCombat() then grip:GetScript("OnMouseUp")(grip, "LeftButton") return end
             local x, y = cursor()
             local value = math.max((x - grip.left) / grip.width, (grip.top - y) / grip.height)
             value = math.floor(math.max(.6, math.min(2, value)) * 100 + .5) / 100
-            if value ~= bar:GetScale() then
-                bar:SetScale(value)
-                SP.KeepHandles(bar)
-                arrange()
-                bar:ClearAllPoints()
-                bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", grip.left / value, grip.top / value)
+            if value ~= frame:GetScale() then
+                frame:SetScale(value)
+                SP.KeepHandles(frame)
+                rearrange()
+                frame:ClearAllPoints()
+                frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", grip.left / value, grip.top / value)
             end
         end)
     end)
@@ -389,9 +487,9 @@ local function scaleGrip()
         if mouse ~= "LeftButton" or not grip.sizing then return end
         grip:SetScript("OnUpdate", nil)
         grip.sizing = nil
-        local value = bar:GetScale()
-        SP.db.compactScale = value
-        SP.db.compactPosition = { "TOPLEFT", "BOTTOMLEFT", grip.left / value, grip.top / value }
+        local value = frame:GetScale()
+        SP.db[scaleKey] = value
+        SP.db[positionKey] = { "TOPLEFT", "BOTTOMLEFT", grip.left / value, grip.top / value }
     end)
     grip:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -402,9 +500,171 @@ local function scaleGrip()
     return grip
 end
 
+-- One fold-out per element of a bar; a right click on the element opens it,
+-- a totem from it closes it again. In there a left click drops the totem and
+-- a right click only picks it: for the active set, or for the call the bar
+-- belongs to (set). All of it runs in the secure environment, so it works in
+-- combat.
+local function makeFlyouts(prefix, holder, set, list)
+    for _, slot in ipairs(SP.SlotOrder) do
+        local fly = CreateFrame("Frame", prefix .. slot, holder, "SecureHandlerEnterLeaveTemplate")
+        fly:SetFrameStrata("HIGH")
+        fly:EnableMouse(true)
+        -- in hover mode it closes once the mouse is neither on it nor on its element
+        fly:SetAttribute("_onleave", [=[
+            if self:GetAttribute("hover") and not self:IsUnderMouse(true) and not self:GetFrameRef("zone"):IsUnderMouse(true) then
+                self:Hide()
+            end
+        ]=])
+        fly:Hide()
+        fly.buttons = {}
+        for index = 1, FLYOUT do
+            local button = iconButton(prefix .. slot .. "Totem" .. index, "SecureActionButtonTemplate", fly)
+            SP.WatchClicks(button)
+            button:SetSize(SIZE - 2, SIZE - 2)
+            button.hint = L("Left click: drop this totem now. Right click: pick it for this element, without dropping it.")
+            button.inside = true
+            button.home = holder
+            -- a right click casts nothing, it only picks
+            button:SetAttribute("type2", "pilot")
+            button:SetScript("OnEnter", tooltip)
+            button:SetScript("OnLeave", GameTooltip_Hide)
+            -- The element's shown button and its key take the picked totem right here,
+            -- so the pick works in combat as well. The saved choice follows in the hook below.
+            SecureHandlerWrapScript(button, "OnClick", fly, [=[
+                if down then return end
+                local spell = self:GetAttribute("spell")
+                if button == "RightButton" and spell then
+                    local index = 1
+                    local target = owner:GetFrameRef("set1")
+                    while target do
+                        if target:IsShown() then
+                            target:SetAttribute("type", "spell")
+                            target:SetAttribute("spell", spell)
+                        end
+                        index = index + 1
+                        target = owner:GetFrameRef("set" .. index)
+                    end
+                    local key = owner:GetFrameRef("key")
+                    if key then key:SetAttribute("spell", spell) end
+                end
+                owner:Hide()
+            ]=])
+            button:HookScript("OnClick", function(self, mouse, down)
+                if not down and mouse == "RightButton" and self.entry then SP.PickTotem(slot, self.entry, set) end
+            end)
+            -- leaving a totem of the fold-out must close it as well, not only the frame around it;
+            -- Blizzard runs a wrapped OnLeave only after a wrapped OnEnter on the same button
+            SecureHandlerWrapScript(button, "OnEnter", fly, [=[ return ]=])
+            SecureHandlerWrapScript(button, "OnLeave", fly, [=[
+                if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) and not owner:GetFrameRef("zone"):IsUnderMouse(true) then
+                    owner:Hide()
+                end
+            ]=])
+            button:Hide()
+            fly.buttons[index] = button
+        end
+        list[slot] = fly
+    end
+    for _, slot in ipairs(SP.SlotOrder) do
+        local count = 0
+        for _, other in ipairs(SP.SlotOrder) do
+            if other ~= slot then
+                count = count + 1
+                SecureHandlerSetFrameRef(list[slot], "other" .. count, list[other])
+            end
+        end
+    end
+end
+
+-- an element's button: a right click opens its fold-out, in hover mode the mouse does
+local function wireElement(button, fly)
+    SecureHandlerWrapScript(button, "OnClick", fly, [=[
+        if button ~= "RightButton" then return end
+        if not down then
+            for index = 1, 3 do
+                local other = owner:GetFrameRef("other" .. index)
+                if other then other:Hide() end
+            end
+            if owner:IsShown() then owner:Hide() else owner:Show() end
+        end
+        return false
+    ]=])
+    button:SetScript("OnEnter", tooltip)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    -- after the tooltip scripts: setting a script later would drop these wraps
+    SecureHandlerWrapScript(button, "OnEnter", fly, [=[
+        if not owner:GetAttribute("hover") then return end
+        for index = 1, 3 do
+            local other = owner:GetFrameRef("other" .. index)
+            if other then other:Hide() end
+        end
+        owner:Show()
+    ]=])
+    SecureHandlerWrapScript(button, "OnLeave", fly, [=[
+        if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) then owner:Hide() end
+    ]=])
+end
+
+-- The bar of Call of the Ancestors: its four totems, each with a fold-out, and the call itself.
+local function createCallBar()
+    callBar = CreateFrame("Frame", "ShamanPilotCallBar", UIParent)
+    callBar:SetSize(5 * SIZE + 4 * GAP + 4, SIZE + 16)
+    callBar:SetClampedToScreen(true)
+    callBar:SetMovable(true)
+    callBar:Hide()
+    placeCall()
+    local head = CreateFrame("Frame", nil, callBar)
+    head:SetPoint("TOPLEFT")
+    head:SetPoint("TOPRIGHT")
+    head:SetHeight(16)
+    head:EnableMouse(true)
+    head.back = head:CreateTexture(nil, "BACKGROUND")
+    head.back:SetAllPoints()
+    head.back:SetColorTexture(.94, .82, .54, .18)
+    head.hint = outlined(head, 9)
+    head.hint:SetPoint("RIGHT", -3, 0)
+    head.hint:SetTextColor(.94, .82, .54)
+    head.hint:SetText(L("drag"))
+    callBar.head = head
+    SP.DragBar(head, callBar, "callPosition")
+    callBar.setLabel = outlined(head, 10)
+    callBar.setLabel:SetPoint("LEFT", 2, 0)
+    callBar.setLabel:SetTextColor(.94, .82, .54)
+    callBar.setLabel:SetText(SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors")))
+    makeFlyouts("ShamanPilotCallFlyout", callBar, SP.CALL_SET, callFlyouts)
+    for _, slot in ipairs(SP.SlotOrder) do
+        local button = iconButton("ShamanPilotCallSlot" .. slot, "SecureActionButtonTemplate", callBar)
+        button.home = callBar
+        SP.WatchClicks(button)
+        SP.ShiftDrag(button, callBar, "callPosition")
+        wireElement(button, callFlyouts[slot])
+        SecureHandlerSetFrameRef(callFlyouts[slot], "set1", button)
+        SecureHandlerSetFrameRef(callFlyouts[slot], "zone", button)
+        callButtons[slot] = button
+    end
+    callDrop = iconButton("ShamanPilotCallDrop", "SecureActionButtonTemplate", callBar)
+    callDrop.home = callBar
+    SP.WatchClicks(callDrop)
+    SP.ShiftDrag(callDrop, callBar, "callPosition")
+    callDrop:SetScript("OnEnter", tooltip)
+    callDrop:SetScript("OnLeave", GameTooltip_Hide)
+    callBar.grip = scaleGrip(callBar, "callScale", "callPosition", arrangeCall)
+    local wait = 0
+    callBar:SetScript("OnUpdate", function(_, delta)
+        -- the totem bar paints both while it is shown
+        if bar:IsShown() then return end
+        paintBeats()
+        wait = wait + delta
+        if wait < .2 then return end
+        wait = 0
+        SP.RefreshCompact()
+    end)
+end
+
 function SP.CreateCompactBar()
     bar = CreateFrame("Frame", "ShamanPilotTotemBar", UIParent)
-    local count = #SP.SlotOrder + 3
+    local count = #SP.SlotOrder + 4
     bar:SetSize(count * SIZE + (count - 1) * GAP, SIZE + 16)
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
@@ -503,77 +763,7 @@ function SP.CreateCompactBar()
 
     local previous = switch
     local refs = 0
-    -- one fold-out per element; a right click on the element opens it, a
-    -- totem from it closes it again. All of it runs in the secure
-    -- environment, so it works in combat.
-    for _, slot in ipairs(SP.SlotOrder) do
-        local fly = CreateFrame("Frame", "ShamanPilotFlyout" .. slot, bar, "SecureHandlerEnterLeaveTemplate")
-        fly:SetFrameStrata("HIGH")
-        fly:EnableMouse(true)
-        -- in hover mode it closes once the mouse is neither on it nor on its element
-        fly:SetAttribute("_onleave", [=[
-            if self:GetAttribute("hover") and not self:IsUnderMouse(true) and not self:GetFrameRef("zone"):IsUnderMouse(true) then
-                self:Hide()
-            end
-        ]=])
-        fly:Hide()
-        fly.buttons = {}
-        for index = 1, FLYOUT do
-            local button = iconButton("ShamanPilotFlyout" .. slot .. "Totem" .. index, "SecureActionButtonTemplate", fly)
-            SP.WatchClicks(button)
-            button:SetSize(SIZE - 2, SIZE - 2)
-            button.hint = L("Left click: drop this totem now. Right click: pick it for this element, without dropping it.")
-            button.inside = true
-            -- a right click casts nothing, it only picks
-            button:SetAttribute("type2", "pilot")
-            button:SetScript("OnEnter", tooltip)
-            button:SetScript("OnLeave", GameTooltip_Hide)
-            -- The element's button of the shown set and its key take the picked totem right here,
-            -- so the pick works in combat as well. The saved choice follows in the hook below.
-            SecureHandlerWrapScript(button, "OnClick", fly, [=[
-                if down then return end
-                local spell = self:GetAttribute("spell")
-                if button == "RightButton" and spell then
-                    local index = 1
-                    local target = owner:GetFrameRef("set1")
-                    while target do
-                        if target:IsShown() then
-                            target:SetAttribute("type", "spell")
-                            target:SetAttribute("spell", spell)
-                        end
-                        index = index + 1
-                        target = owner:GetFrameRef("set" .. index)
-                    end
-                    local key = owner:GetFrameRef("key")
-                    if key then key:SetAttribute("spell", spell) end
-                end
-                owner:Hide()
-            ]=])
-            button:HookScript("OnClick", function(self, mouse, down)
-                if not down and mouse == "RightButton" and self.entry then SP.PickTotem(slot, self.entry) end
-            end)
-            -- leaving a totem of the fold-out must close it as well, not only the frame around it;
-            -- Blizzard runs a wrapped OnLeave only after a wrapped OnEnter on the same button
-            SecureHandlerWrapScript(button, "OnEnter", fly, [=[ return ]=])
-            SecureHandlerWrapScript(button, "OnLeave", fly, [=[
-                if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) and not owner:GetFrameRef("zone"):IsUnderMouse(true) then
-                    owner:Hide()
-                end
-            ]=])
-            button:Hide()
-            fly.buttons[index] = button
-        end
-        flyouts[slot] = fly
-    end
-    for _, slot in ipairs(SP.SlotOrder) do
-        local count = 0
-        for _, other in ipairs(SP.SlotOrder) do
-            if other ~= slot then
-                count = count + 1
-                SecureHandlerSetFrameRef(flyouts[slot], "other" .. count, flyouts[other])
-            end
-        end
-    end
+    makeFlyouts("ShamanPilotFlyout", bar, nil, flyouts)
     for _, slot in ipairs(SP.SlotOrder) do
         buttons[slot] = {}
         for index = 1, SP.MAX_SETS do
@@ -582,31 +772,7 @@ function SP.CreateCompactBar()
             SP.ShiftDrag(button, bar, "compactPosition")
             button:SetPoint("LEFT", previous, "RIGHT", GAP, 0)
             button:SetAttribute("set", index)
-            SecureHandlerWrapScript(button, "OnClick", flyouts[slot], [=[
-                if button ~= "RightButton" then return end
-                if not down then
-                    for index = 1, 3 do
-                        local other = owner:GetFrameRef("other" .. index)
-                        if other then other:Hide() end
-                    end
-                    if owner:IsShown() then owner:Hide() else owner:Show() end
-                end
-                return false
-            ]=])
-            button:SetScript("OnEnter", tooltip)
-            button:SetScript("OnLeave", GameTooltip_Hide)
-            -- after the tooltip scripts: setting a script later would drop these wraps
-            SecureHandlerWrapScript(button, "OnEnter", flyouts[slot], [=[
-                if not owner:GetAttribute("hover") then return end
-                for index = 1, 3 do
-                    local other = owner:GetFrameRef("other" .. index)
-                    if other then other:Hide() end
-                end
-                owner:Show()
-            ]=])
-            SecureHandlerWrapScript(button, "OnLeave", flyouts[slot], [=[
-                if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) then owner:Hide() end
-            ]=])
+            wireElement(button, flyouts[slot])
             SecureHandlerSetFrameRef(flyouts[slot], "set" .. index, button)
             refs = refs + 1
             SecureHandlerSetFrameRef(switch, "totem" .. refs, button)
@@ -627,6 +793,16 @@ function SP.CreateCompactBar()
     all.title = L("Drop all")
     all:SetScript("OnEnter", tooltip)
     all:SetScript("OnLeave", GameTooltip_Hide)
+    -- Call of the Ancestors as a second button; a right click opens the page to choose its totems
+    second = iconButton("ShamanPilotBarCall2", "SecureActionButtonTemplate")
+    SP.WatchClicks(second)
+    SP.ShiftDrag(second, bar, "compactPosition")
+    second:SetAttribute("type2", "pilot")
+    second:HookScript("OnClick", function(_, mouse, down)
+        if not down and mouse == "RightButton" and not IsShiftKeyDown() then SP.OpenTotems(SP.CALL_SET) end
+    end)
+    second:SetScript("OnEnter", tooltip)
+    second:SetScript("OnLeave", GameTooltip_Hide)
     recall = iconButton("ShamanPilotBarRecall", "SecureActionButtonTemplate")
     SP.ShiftDrag(recall, bar, "compactPosition")
     recall:SetPoint("LEFT", all, "RIGHT", GAP, 0)
@@ -648,7 +824,8 @@ function SP.CreateCompactBar()
         keys[slot] = key
     end
 
-    bar.grip = scaleGrip()
+    bar.grip = scaleGrip(bar, "compactScale", "compactPosition", arrange)
+    createCallBar()
     bar:SetScript("OnUpdate", function(_, delta)
         paintBeats()
         elapsed = elapsed + delta

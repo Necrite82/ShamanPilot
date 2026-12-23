@@ -121,30 +121,39 @@ function SP.ActionsPending()
     return pending
 end
 
--- Put the chosen totems on page 1 of Blizzard's own multi-cast bar, which is
--- what Call of the Elements drops.
-local called = {}
+-- Put the chosen totems on Blizzard's own multi-cast bar: page 1 is what
+-- Call of the Elements drops (the active set), page 2 what Call of the
+-- Ancestors drops (its own four totems).
+local called = { {}, {} }
 
--- the totem Call of the Elements drops in a slot: the one that was put there, not what the set says since
-function SP.CalledTotem(slot)
-    if called[slot] then return called[slot] end
-    local _, id = SP.ChosenTotem(slot)
+local function pageSet(page)
+    return page == 2 and SP.CALL_SET or nil
+end
+
+-- the totem a call drops in a slot: the one that was put there, not what the set says since
+function SP.CalledTotem(slot, page)
+    page = page or 1
+    if called[page][slot] then return called[page][slot] end
+    local _, id = SP.ChosenTotem(slot, pageSet(page))
     return id
 end
 
 function SP.FillMultiCast()
     if type(SetMultiCastSpell) ~= "function" then return end
-    for index = 1, 4 do
+    for index = 1, 8 do
         local button = _G["MultiCastActionButton" .. index]
-        if button and button.CalculateAction then
-            local slot = SP.Number(SP.Call(button.GetID, button))
-            local _, id = SP.ChosenTotem(slot or 0)
+        local page = index > 4 and 2 or 1
+        if button and button.CalculateAction and (page == 1 or SP.Knows(SP.CALL_OF_THE_ANCESTORS)) then
+            -- the button's id is the page's offset plus the totem slot
+            local number = SP.Number(SP.Call(button.GetID, button))
+            local slot = number and (number - 1) % 4 + 1
+            local _, id = SP.ChosenTotem(slot or 0, pageSet(page))
             local action = SP.Number(SP.Call(button.CalculateAction, button))
             if id and action then
                 -- writing a slot sends an event that fills the bars again: only when it is something new
                 local kind, there = SP.Call(GetActionInfo, action)
                 if kind ~= "spell" or SP.Number(there) ~= id then pcall(SetMultiCastSpell, action, id) end
-                called[slot] = id
+                called[page][slot] = id
             end
         end
     end
