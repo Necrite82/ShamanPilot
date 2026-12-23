@@ -317,9 +317,9 @@ local function totemsPage()
     end
     if call then
         -- the second call is no set to switch to: it always drops these four
-        local level = SP.Knows(SP.CALL_OF_THE_ANCESTORS) and "" or " " .. fmt(L("from level %d"), 30) .. "."
-        row(callName(), table.concat(chosen, " · "))
-        row(L("Its own four totems"), L("Dropped together by the second call, whatever set is active.") .. level)
+        local level = SP.Knows(SP.CALL_OF_THE_ANCESTORS) and "" or " (" .. fmt(L("from level %d"), 30) .. ")"
+        row(callName() .. level, table.concat(chosen, " · "))
+        row(L("Its own four totems"), L("Dropped together by the second call, whatever set is active."))
     else
         row(fmt(L("Set: %s"), SP.SetName(SP.SetEntry(set))), table.concat(chosen, " · "), {
             button = active and L("Active set") or L("Use this set"), pressed = active,
@@ -736,12 +736,12 @@ local function barSettings()
             SP.SettingsChanged()
         end,
     })
-    -- Call of the Ancestors: in the totem bar, on a bar of its own, or not at all
+    -- Call of the Ancestors: in the single totem bar, on a bar of its own, or not at all
     local mode = SP.CallMode()
     local modes = {
-        button = { "A second button in the totem bar. Right click on it: choose its four totems.", "Own bar", "bar" },
+        button = { "A second button in the single totem bar. Right click on it: choose its four totems.", "Own bar", "bar" },
         bar = { "A bar of its own with four totems. Right click in a fold-out picks, left click drops.", "Off", "off" },
-        off = { "Not shown.", "Button in the totem bar", "button" },
+        off = { "Not shown.", "Button in the single totem bar", "button" },
     }
     row(callName(), L(modes[mode][1]), {
         button = L(modes[mode][2]), action = function()

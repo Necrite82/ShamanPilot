@@ -116,11 +116,24 @@ local WATER_WALKING = 546
 -- how long they last; in a fight it may hide the buff, then the time runs
 -- from the cast, with the length learned before or read from the spell.
 local buffs = {}
+local tileClick
+
+function SP.NoteBuffClick(spell)
+    tileClick = { spell = spell, time = SP.Now() }
+end
+
+-- A cast from the tile goes on you. Any other only when no friendly target
+-- other than you could have taken it.
+local function onYou(id)
+    if tileClick and tileClick.spell == id and SP.Now() - tileClick.time < 1.5 then return true end
+    if Call(UnitExists, "target") ~= true or Call(UnitIsUnit, "target", "player") == true then return true end
+    return Call(UnitIsFriend, "player", "target") == false
+end
 
 function SP.BuffCast(id)
     if not id then return end
     for _, reagent in ipairs(SP.Reagents) do
-        if reagent.spell == id then
+        if reagent.spell == id and onYou(id) then
             local known = type(SP.db.buffDurations) == "table" and SP.db.buffDurations[id]
             buffs[id] = { ends = SP.Now() + (known or SP.TotemLasts(id, 600)) }
         end

@@ -177,6 +177,14 @@ function SP.UpdateCompactActions()
         end
         keys[slot]:SetAttribute("spell", buttons[slot][active].spell)
     end
+    -- the call's bar in place first: its fold-outs open by where it stands
+    callBar:SetShown(SP.CallMode() == "bar")
+    callBar:SetScale(SP.db.callScale or 1)
+    SP.KeepHandles(callBar)
+    arrangeCall()
+    callBar.grip:SetShown(not SP.db.lockBar)
+    callBar.head.back:SetShown(not SP.db.lockBar)
+    callBar.head.hint:SetShown(not SP.db.lockBar and not SP.Vertical())
     SP.LayoutFlyouts()
     -- For a set chosen in combat: Blizzard's bar keeps the old totems until the fight is over, so "Drop all" casts the
     -- new ones in turn. The set switch exchanges the action by itself (its snippet below).
@@ -222,13 +230,6 @@ function SP.UpdateCompactActions()
     fillCall(second)
     second.hint = (second.spell and L("Drops the four totems chosen for this call.") or L("One totem per click. From level 30 Call of the Ancestors drops all four at once."))
         .. " " .. L("Right click: choose its totems.")
-    callBar:SetShown(mode == "bar")
-    callBar:SetScale(SP.db.callScale or 1)
-    SP.KeepHandles(callBar)
-    arrangeCall()
-    callBar.grip:SetShown(not SP.db.lockBar)
-    callBar.head.back:SetShown(not SP.db.lockBar)
-    callBar.head.hint:SetShown(not SP.db.lockBar and not SP.Vertical())
     for _, slot in ipairs(SP.SlotOrder) do
         local button = callButtons[slot]
         local totem, id = SP.ChosenTotem(slot, SP.CALL_SET)

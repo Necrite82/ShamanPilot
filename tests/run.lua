@@ -835,6 +835,21 @@ SP.db.barReagents = true
 core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "WOUND")
 SP.RefreshBar()
 check(oil.wait.text == "", "a hit ends Water Walking")
+check(oil:GetAttribute("type2") == "pilot", "a right click on the tile casts nothing")
+-- cast on a party member: no clock for you
+UnitExists = function(unit) return unit == "target" end
+UnitIsUnit = function() return false end
+UnitIsFriend = function() return true end
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 546)
+SP.RefreshBar()
+check(oil.wait.text == "", "Water Walking on a friend starts no timer on your tile")
+oil.hooks.OnClick(oil, "LeftButton", false)
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 546)
+SP.RefreshBar()
+check(oil.wait.text == "10:00", "from the tile it goes on you, whatever the target")
+core.scripts.OnEvent(core, "UNIT_COMBAT", "player", "WOUND")
+UnitExists, UnitIsUnit, UnitIsFriend = nil, nil, nil
+now = now + 2
 -- spell hidden too: the clicked tile tells
 issecretvalue = function(value) return value == "secret" end
 oil.hooks.OnClick(oil, "LeftButton", false)
