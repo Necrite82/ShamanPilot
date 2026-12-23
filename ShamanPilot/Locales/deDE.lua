@@ -79,7 +79,8 @@ SP.Translations.deDE = {
     ["Elemental · Leveling"] = "Elementar · Leveln", ["Enhancement · Leveling"] = "Verstärkung · Leveln",
     ["Elemental · PvE 31/7/13"] = "Elementar · PvE 31/7/13", ["Enhancement · PvE 8/33/10"] = "Verstärkung · PvE 8/33/10",
     ["Restoration · Healer 0/10/41"] = "Wiederherstellung · Heiler 0/10/41", ["Elemental · Raid 35/5/11"] = "Elementar · Schlachtzug 35/5/11",
-    ["Drops this totem now, whatever the set says."] = "Legt dieses Totem sofort, egal was im Set steht.",
+    ["Left click: drop this totem now. Right click: pick it for this element, without dropping it."] = "Linksklick: dieses Totem sofort legen. Rechtsklick: nur für dieses Element auswählen, ohne es zu legen.",
+    ["%s picked. Drop all uses it after the fight."] = "%s ausgewählt. Alle legen nimmt es nach dem Kampf.",
     ["Left click: drop totem. Right click: all totems of this element."] = "Linksklick: Totem legen. Rechtsklick: alle Totems dieses Elements.",
     ["Fold-out direction"] = "Aufklapprichtung", ["Downwards"] = "Nach unten", ["Upwards"] = "Nach oben",
     ["Right click on an element of the single bar opens all its totems."] = "Rechtsklick auf ein Element der einzelnen Leiste klappt alle seine Totems auf.",
@@ -97,7 +98,7 @@ SP.Translations.deDE = {
     ["Its own buttons; a right click folds out every imbue or shield you know."] = "Eigene Knöpfe; ein Rechtsklick klappt alle Verzauberungen oder Schilde auf, die du kennst.",
     ["Weapon and shield in the totem list"] = "Waffe und Schild in der Totem-Liste",
     ["Weapon and shield bar"] = "Waffe-und-Schild-Leiste", ["drag"] = "ziehen",
-    ["Casts this now and keeps it as your choice."] = "Wirkt es sofort und merkt es sich als deine Wahl.",
+    ["Left click: cast it now and keep it. Right click: only pick it, without casting."] = "Linksklick: sofort wirken und merken. Rechtsklick: nur auswählen, ohne zu wirken.",
     ["Left click: cast. Right click: all you know, to pick another."] = "Linksklick: wirken. Rechtsklick: alles, was du kennst, zur Auswahl.",
     ["For the totem bar and the weapon and shield bar."] = "Für die Totem-Leiste und die Waffe-und-Schild-Leiste.",
     ["One totem per click, one after the other. From level 20 Call of the Elements drops all four at once."] =

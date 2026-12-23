@@ -192,6 +192,7 @@ function SP.LayoutFlyouts()
                 used = used + 1
                 local button = fly.buttons[used]
                 button.spell = id
+                button.entry = entry
                 button:SetAttribute("type", "spell")
                 button:SetAttribute("spell", id)
                 button.icon:SetTexture(SP.SpellIcon(id) or 134400)
@@ -242,6 +243,19 @@ end
 
 function SP.CompactPending()
     return pending
+end
+
+-- A totem picked in combat: the secure click already put it on the element's
+-- button, here only its icon follows. The rest waits for the end of the fight.
+function SP.ShowPickedTotem(slot)
+    if not bar or not buttons[slot] then return end
+    local button = buttons[slot][setIndex(SP.ActiveSet())]
+    local entry, id = SP.ChosenTotem(slot)
+    if not button or not id then return end
+    button.spell, button.entry = id, entry
+    button.icon:SetTexture(SP.SpellIcon(id) or 134400)
+    button.icon:SetDesaturated(false)
+    pending = true
 end
 
 -- runs every frame, so the beat moves smoothly
@@ -508,11 +522,36 @@ function SP.CreateCompactBar()
             local button = iconButton("ShamanPilotFlyout" .. slot .. "Totem" .. index, "SecureActionButtonTemplate", fly)
             SP.WatchClicks(button)
             button:SetSize(SIZE - 2, SIZE - 2)
-            button.hint = L("Drops this totem now, whatever the set says.")
+            button.hint = L("Left click: drop this totem now. Right click: pick it for this element, without dropping it.")
             button.inside = true
+            -- a right click casts nothing, it only picks
+            button:SetAttribute("type2", "pilot")
             button:SetScript("OnEnter", tooltip)
             button:SetScript("OnLeave", GameTooltip_Hide)
-            SecureHandlerWrapScript(button, "OnClick", fly, [=[ if not down then owner:Hide() end ]=])
+            -- The element's button of the shown set and its key take the picked totem right here,
+            -- so the pick works in combat as well. The saved choice follows in the hook below.
+            SecureHandlerWrapScript(button, "OnClick", fly, [=[
+                if down then return end
+                local spell = self:GetAttribute("spell")
+                if button == "RightButton" and spell then
+                    local index = 1
+                    local target = owner:GetFrameRef("set1")
+                    while target do
+                        if target:IsShown() then
+                            target:SetAttribute("type", "spell")
+                            target:SetAttribute("spell", spell)
+                        end
+                        index = index + 1
+                        target = owner:GetFrameRef("set" .. index)
+                    end
+                    local key = owner:GetFrameRef("key")
+                    if key then key:SetAttribute("spell", spell) end
+                end
+                owner:Hide()
+            ]=])
+            button:HookScript("OnClick", function(self, mouse, down)
+                if not down and mouse == "RightButton" and self.entry then SP.PickTotem(slot, self.entry) end
+            end)
             -- leaving a totem of the fold-out must close it as well, not only the frame around it;
             -- Blizzard runs a wrapped OnLeave only after a wrapped OnEnter on the same button
             SecureHandlerWrapScript(button, "OnEnter", fly, [=[ return ]=])
@@ -568,6 +607,7 @@ function SP.CreateCompactBar()
             SecureHandlerWrapScript(button, "OnLeave", flyouts[slot], [=[
                 if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) then owner:Hide() end
             ]=])
+            SecureHandlerSetFrameRef(flyouts[slot], "set" .. index, button)
             refs = refs + 1
             SecureHandlerSetFrameRef(switch, "totem" .. refs, button)
             SecureHandlerSetFrameRef(switch, "slot" .. slot .. "set" .. index, button)
@@ -604,6 +644,7 @@ function SP.CreateCompactBar()
         key:SetAttribute("type", "spell")
         SP.WatchClicks(key)
         SecureHandlerSetFrameRef(switch, "key" .. slot, key)
+        SecureHandlerSetFrameRef(flyouts[slot], "key", key)
         keys[slot] = key
     end
 

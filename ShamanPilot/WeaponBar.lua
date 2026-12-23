@@ -3,7 +3,8 @@ local L = SP.L
 
 -- Weapon imbue and shield as their own bar, built like the single totem bar:
 -- a left click casts the chosen spell, a right click folds out every imbue or
--- shield you know. What you pick there is cast and becomes the new choice.
+-- shield you know. In there a left click casts and keeps the spell as the new
+-- choice, a right click only makes it the choice.
 local SIZE, GAP, FOLD = 36, 4, 4
 local WATER_SHIELD = 408510
 local bar
@@ -266,20 +267,36 @@ function SP.CreateWeaponBar()
         fold.buttons = {}
         for index = 1, FOLD do
             local button = iconButton("ShamanPilotFold" .. kind .. index, fold, SIZE - 2)
-            button.hint = L("Casts this now and keeps it as your choice.")
+            button.hint = L("Left click: cast it now and keep it. Right click: only pick it, without casting.")
             button.inside = true
-            SecureHandlerWrapScript(button, "OnClick", fold, [=[ if not down then owner:Hide() end ]=])
+            button:SetAttribute("type2", "pilot")
+            -- the main button takes the pick at once, so it holds in combat too
+            SecureHandlerWrapScript(button, "OnClick", fold, [=[
+                if down then return end
+                local spell = self:GetAttribute("spell")
+                if spell and (button == "LeftButton" or button == "RightButton") then
+                    local main = owner:GetFrameRef("main")
+                    main:SetAttribute("type", "spell")
+                    main:SetAttribute("spell", spell)
+                end
+                owner:Hide()
+            ]=])
             SecureHandlerWrapScript(button, "OnEnter", fold, [=[ return ]=])
             SecureHandlerWrapScript(button, "OnLeave", fold, [=[
                 if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) and not owner:GetFrameRef("zone"):IsUnderMouse(true) then
                     owner:Hide()
                 end
             ]=])
-            -- remember the pick; the button itself changes after combat
+            -- remember the pick; in combat only the icon follows, the rest after the fight
             button:HookScript("OnClick", function(self, mouse, down)
-                if down or mouse ~= "LeftButton" or not self.entry then return end
+                if down or (mouse ~= "LeftButton" and mouse ~= "RightButton") or not self.entry then return end
                 SP.db[KINDS[kind].key] = self.entry.name
-                if SP.InCombat() then pending = true else SP.UpdateWeaponActions() SP.SettingsChanged() end
+                if not SP.InCombat() then SP.UpdateWeaponActions() SP.SettingsChanged() return end
+                pending = true
+                local main = slots[kind].main
+                main.spell, main.known = self.spell, true
+                main.icon:SetTexture(SP.SpellIcon(self.spell) or 134400)
+                main.icon:SetDesaturated(false)
             end)
             button:Hide()
             fold.buttons[index] = button
@@ -307,6 +324,7 @@ function SP.CreateWeaponBar()
             if owner:GetAttribute("hover") and not owner:IsUnderMouse(true) then owner:Hide() end
         ]=])
         SecureHandlerSetFrameRef(fold, "zone", main)
+        SecureHandlerSetFrameRef(fold, "main", main)
         SP.ShiftDrag(main, bar, "weaponPosition")
         slots[kind] = { main = main, fold = fold }
         previous = main

@@ -350,6 +350,21 @@ function SP.FollowTotem(slot, spell)
     end
 end
 
+-- A right click in a fold-out picks the totem for the active set without
+-- dropping it. In combat the element's button already has it (secure click);
+-- Drop all and the list bar only follow after the fight.
+function SP.PickTotem(slot, entry)
+    if not entry or entry.slot ~= slot then return end
+    SP.SetTotemChoice(SP.ActiveSet(), slot, entry.name)
+    if not SP.InCombat() then
+        SP.SettingsChanged()
+        return
+    end
+    SP.ShowPickedTotem(slot)
+    SP.UpdateBarActions()
+    SP.Print(string.format(L("%s picked. Drop all uses it after the fight."), SP.DisplayName(entry)))
+end
+
 -- they all go when you die: nobody destroyed them
 local function dead()
     return Call(UnitIsDeadOrGhost, "player") == true

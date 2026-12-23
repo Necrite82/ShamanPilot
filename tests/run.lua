@@ -19,7 +19,12 @@ function methods:SetScript(event, fn)
     -- like the client: a new script replaces a secure wrap set before it
     if self.wrapped then self.wrapped[event] = nil end
 end
-function methods:HookScript(event, fn) self.hooks[event] = fn end
+-- like the client: every hook runs, in the order they were added
+function methods:HookScript(event, fn)
+    local before = self.hooks[event]
+    self.hooks[event] = before and function(...) before(...) fn(...) end or fn
+end
+function methods:GetFrameRef(name) return self.refs and self.refs[name] end
 function methods:SetText(text) self.text = text end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r, g, b) self.color = { r, g, b } end
@@ -469,6 +474,104 @@ SP.SettingsChanged()
 check(not ShamanPilotWeaponBar.shown, "weapon bar can be hidden")
 SP.db.weaponBar = true
 SP.SettingsChanged()
+
+-- A click as the client runs it: the secure wrap first (in an environment
+-- without globals, as in the restricted one), then the hooks.
+local function click(frame, mouse)
+    for _, down in ipairs({ true, false }) do
+        local wrap = frame.wrapped and frame.wrapped.OnClick
+        local go = true
+        if wrap then
+            local env = { self = frame, owner = wrap.header, button = mouse, down = down }
+            local chunk
+            if setfenv then
+                chunk = assert(loadstring(wrap.pre))
+                setfenv(chunk, env)
+            else
+                chunk = assert(_G.load(wrap.pre, "snippet", "t", env))
+            end
+            go = chunk() ~= false
+        end
+        if go and frame.hooks.OnClick then frame.hooks.OnClick(frame, mouse, down) end
+    end
+end
+local function flyoutTotem(slot, name)
+    for index = 1, 7 do
+        local button = _G["ShamanPilotFlyout" .. slot .. "Totem" .. index]
+        if button.shown and button.entry and button.entry.name == name then return button end
+    end
+end
+
+-- right click in a fold-out: pick the totem without dropping it
+SP.db.activeSet = "free"
+SP.db.sets.free = { [2] = "Stoneskin Totem" }
+SP.SettingsChanged()
+local freeIndex
+for index, entry in ipairs(SP.Sets) do if entry[1] == "free" then freeIndex = index end end
+local freeEarth = _G["ShamanPilotSlot2Set" .. freeIndex]
+local earthbind = flyoutTotem(2, "Earthbind Totem")
+check(earthbind and earthbind:GetAttribute("type2") == "pilot", "a right click in the fold-out casts nothing")
+ShamanPilotFlyout2:Show()
+click(earthbind, "RightButton")
+check(SP.db.sets.free[2] == "Earthbind Totem", "right click picks the totem for \"No set\"")
+check(freeEarth:GetAttribute("spell") == 2484 and ShamanPilotKey2:GetAttribute("spell") == 2484, "element button and key take the pick")
+check(ShamanPilotTotem2:GetAttribute("spell") == 2484, "list bar follows the pick")
+check(not ShamanPilotFlyout2.shown, "fold-out closes after the pick")
+check(SP.ChosenTotem(2).name == "Earthbind Totem", "the pick is the saved choice")
+-- a left click drops it and changes nothing else in a set of its own
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+local soloEarth = ShamanPilotSlot2Set1:GetAttribute("spell")
+click(flyoutTotem(2, "Stoneclaw Totem"), "LeftButton")
+check(ShamanPilotSlot2Set1:GetAttribute("spell") == soloEarth and (SP.db.sets.solo or {})[2] == nil, "left click leaves the set alone")
+-- in combat the secure click switches the button, the rest waits
+SP.db.activeSet = "free"
+SP.SettingsChanged()
+combat = true
+printed = nil
+local stoneclaw = flyoutTotem(2, "Stoneclaw Totem")
+click(stoneclaw, "RightButton")
+check(SP.db.sets.free[2] == "Stoneclaw Totem", "pick in combat is saved")
+check(freeEarth:GetAttribute("spell") == stoneclaw:GetAttribute("spell") and freeEarth.spell == stoneclaw.spell, "element button switches in combat")
+check(ShamanPilotTotem2:GetAttribute("spell") == 2484, "list bar keeps its attribute in combat")
+check(SP.CompactPending() and SP.ActionsPending(), "the rest waits for the end of the fight")
+check(printed and printed:find("ausgewählt"), "a short note in combat: " .. tostring(printed))
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(ShamanPilotTotem2:GetAttribute("spell") == stoneclaw:GetAttribute("spell"), "list bar follows after the fight")
+check(not SP.CompactPending(), "nothing left waiting")
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+
+-- weapon and shield fold-outs: right click picks, left click casts and keeps
+local function foldButton(kind, name)
+    for index = 1, 4 do
+        local button = _G["ShamanPilotFold" .. kind .. index]
+        if button.shown and button.entry and button.entry.name == name then return button end
+    end
+end
+local rockbiter = foldButton("weapon", "Rockbiter Weapon")
+check(rockbiter and rockbiter:GetAttribute("type2") == "pilot", "right click on an imbue casts nothing")
+click(rockbiter, "RightButton")
+check(SP.db.imbue == "Rockbiter Weapon" and ShamanPilotweaponButton:GetAttribute("spell") == rockbiter.spell, "right click picks the imbue")
+combat = true
+local flametongue = foldButton("weapon", "Flametongue Weapon")
+click(flametongue, "RightButton")
+check(SP.db.imbue == "Flametongue Weapon" and ShamanPilotweaponButton:GetAttribute("spell") == flametongue.spell, "imbue picked in combat")
+check(ShamanPilotweaponButton.spell == flametongue.spell and SP.WeaponPending(), "icon follows, the rest waits")
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+check(not SP.WeaponPending() and ShamanPilotweaponButton:GetAttribute("spell") == flametongue.spell, "imbue kept after the fight")
+known[408510] = true
+SP.UpdateWeaponActions()
+local water = foldButton("shield", "Water Shield")
+check(water and water:GetAttribute("type2") == "pilot", "Water Shield in the shield fold-out")
+click(water, "RightButton")
+check(SP.db.shield == "Water Shield" and ShamanPilotshieldButton:GetAttribute("spell") == 408510, "right click picks the shield")
+click(foldButton("shield", "Lightning Shield"), "LeftButton")
+check(SP.db.shield == "Lightning Shield", "left click keeps the shield as well")
+known[408510] = nil
+SP.UpdateWeaponActions()
 
 -- out of combat: replacing a totem reports the slot empty for a moment
 local delayed = {}
