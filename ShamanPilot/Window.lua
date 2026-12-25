@@ -416,7 +416,10 @@ local function questsPage()
     for _, line in ipairs(SP.QuestProgress()) do
         local text
         if line.state == "done" then text = L("done")
-        elseif line.state == "active" then text = fmt(L("step %d of %d"), line.step, line.steps)
+        elseif line.state == "active" then
+            -- the chain goes on with another quest: name it, so the first one does not look undone
+            local coming = line.step > 1 and SP.QuestTitle(line.next)
+            text = fmt(L("step %d of %d"), line.step, line.steps) .. (coming and (": " .. coming) or "")
         elseif line.state == "locked" then text = fmt(L("from level %d"), line.level)
         else text = L("open") end
         local spot = SP.GiverSpot(line.giver)

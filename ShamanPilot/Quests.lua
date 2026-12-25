@@ -26,8 +26,13 @@ local function inLog(id)
     return index ~= nil and index > 0
 end
 
+-- Where the next step of a chain starts: its own giver, the chain's for the first.
+local function stepGiver(chain, step)
+    return step > 1 and SP.StepGivers and SP.StepGivers[chain.steps[step]] or chain.giver
+end
+
 -- One line per element: the chain that fits the player best, how far they
--- got and where it starts.
+-- got and where the next step starts.
 function SP.QuestProgress()
     local level = Number(Call(UnitLevel, "player")) or 1
     local result = {}
@@ -52,10 +57,10 @@ function SP.QuestProgress()
             if best.finished == #chain.steps then state = "done"
             elseif best.current or best.finished > 0 then state = "active"
             elseif level < chain.level then state = "locked" end
+            local step = best.current or math.min(best.finished + 1, #chain.steps)
             result[#result + 1] = {
-                slot = slot, level = chain.level, state = state, giver = chain.giver,
-                step = best.current or math.min(best.finished + 1, #chain.steps), steps = #chain.steps,
-                quest = chain.steps[1],
+                slot = slot, level = chain.level, state = state, giver = stepGiver(chain, step),
+                step = step, steps = #chain.steps, quest = chain.steps[1], next = chain.steps[step],
             }
         end
     end
@@ -79,10 +84,11 @@ function SP.ClassQuests()
         if fitsPlayer(chain) then
             local finished, current = progress(chain)
             local steps = #chain.steps
+            local step = current or math.min(finished + 1, steps)
             result[#result + 1] = {
-                id = chain.steps[1], title = chain.title, level = chain.level, giver = chain.giver, steps = steps,
-                step = current or math.min(finished + 1, steps), done = finished == steps, inLog = current ~= nil,
-                locked = level < chain.level,
+                id = chain.steps[1], title = chain.title, level = chain.level, giver = stepGiver(chain, step), steps = steps,
+                step = step, done = finished == steps, inLog = current ~= nil, locked = level < chain.level,
+                next = chain.steps[step],
             }
         end
     end
