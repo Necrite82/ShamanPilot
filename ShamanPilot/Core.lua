@@ -85,7 +85,7 @@ local function initialize()
     SP.db.setBySpec = type(SP.db.setBySpec) == "table" and SP.db.setBySpec or {}
     SP.RebuildSets()
     SP.db.totemDurations = type(SP.db.totemDurations) == "table" and SP.db.totemDurations or {}
-    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "groupRange", "radar", "milestones", "swing", "swingBolt", "swingSpells" }) do
+    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "pulseFlash", "groupRange", "radar", "milestones", "swing", "swingBolt", "swingSpells" }) do
         if type(SP.db[key]) ~= "boolean" then SP.db[key] = true end
     end
     SP.db.lockBar = SP.db.lockBar == true

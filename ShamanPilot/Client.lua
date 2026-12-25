@@ -83,6 +83,41 @@ function SP.Waypoint(spot, title)
     return ok
 end
 
+-- The beat of a totem on its icon: a bar along the top edge that fills up to
+-- the next one, and a short glow when it comes.
+function SP.AddBeat(button, icon, width)
+    button.beatWidth = width - 2
+    button.beatTrack = button:CreateTexture(nil, "OVERLAY", nil, 1)
+    button.beatTrack:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+    button.beatTrack:SetSize(width, 6)
+    button.beatTrack:SetColorTexture(.03, .04, .06, .85)
+    button.beat = button:CreateTexture(nil, "OVERLAY", nil, 2)
+    button.beat:SetPoint("TOPLEFT", icon, "TOPLEFT", 1, -1)
+    button.beat:SetSize(1, 4)
+    button.beat:SetColorTexture(1, .95, .6, 1)
+    button.flash = button:CreateTexture(nil, "OVERLAY", nil, 1)
+    button.flash:SetAllPoints(icon)
+    button.flash:SetColorTexture(1, .95, .6, 1)
+    button.flash:SetBlendMode("ADD")
+    button.beatTrack:Hide()
+    button.beat:Hide()
+    button.flash:Hide()
+end
+
+function SP.PaintBeat(button, share, flash)
+    button.beatTrack:SetShown(share ~= nil)
+    button.beat:SetShown(share ~= nil)
+    if share then button.beat:SetWidth(math.max(1, share * button.beatWidth)) end
+    local glow = share and SP.db.pulseFlash and flash or 0
+    button.flash:SetShown(glow > 0)
+    button.flash:SetAlpha(.45 * glow)
+end
+
+function SP.BeatHint(entry)
+    local beat = SP.db.pulse and SP.BeatOf(entry)
+    if beat then GameTooltip:AddLine(string.format(SP.L("Works every %d seconds. The bar counts from the drop and can be slightly off."), beat), .8, .83, .86, true) end
+end
+
 -- Shift + drag on a button moves its bar while the bars are unlocked. A
 -- shift click does nothing then, so the drag never drops a totem.
 function SP.ShiftDrag(button, frame, key)

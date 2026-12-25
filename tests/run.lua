@@ -1080,6 +1080,107 @@ local share, beat = SP.TotemBeat(3)
 check(beat == 2 and math.abs(share - .5) < .01, "half a beat, got " .. tostring(share))
 check(SP.TotemBeat(2) == nil, "Stoneskin has no beat")
 
+-- the beat in a fight, where the client hides the totems: our own clock
+local function frame(delta)
+    now = now + (delta or 0)
+    ShamanPilotBar.scripts.OnUpdate(ShamanPilotBar, .3)
+    ShamanPilotTotemBar.scripts.OnUpdate(ShamanPilotTotemBar, .3)
+end
+local function near(value, wanted) return value and math.abs(value - wanted) < .01 end
+local readable = GetTotemInfo
+totems = {}
+SP.ResetTotems()
+now = now + 20
+combat = true
+GetTotemInfo = function() return nil end
+cast(8143)
+frame(.1)
+local listed = ShamanPilotTotem2
+local shownSlot = ShamanPilotSlot2Set1
+check(listed.beat.shown and shownSlot.beat.shown, "Tremor: a bar on both bars")
+check(not listed.flash.shown and not shownSlot.flash.shown, "no flash for the drop itself")
+frame(1.9)
+check(near(shownSlot.beat.width, .5 * 34) and near(listed.beat.width, .5 * 26), "half way after two of four seconds")
+frame(2.1)
+check(listed.flash.shown and shownSlot.flash.shown, "a flash when it works")
+frame(.4)
+check(not listed.flash.shown and listed.beat.shown, "the flash is short, the bar runs on")
+SP.db.pulseFlash = false
+frame(3.6)
+check(not listed.flash.shown and listed.beat.shown, "the flash can be off")
+SP.db.pulseFlash = true
+SP.db.pulse = false
+frame()
+check(not listed.beat.shown and not shownSlot.beat.shown and not listed.beatTrack.shown and not listed.flash.shown, "all of it can be off")
+SP.db.pulse = true
+now = now + 1
+cast(8143)
+check(near(SP.TotemBeat(2), 0), "dropped again: the beat starts over")
+cast(8071)
+frame()
+check(not listed.beat.shown, "another totem without a beat: the bar goes")
+cast(8143)
+now = now + 6
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+frame()
+check(SP.TotemBeat(2) == nil and not listed.beat.shown and not shownSlot.beat.shown, "destroyed in a fight: the bar goes")
+cast(8143)
+cast(SP.TOTEMIC_RECALL)
+frame()
+check(SP.TotemBeat(2) == nil and not listed.beat.shown, "recalled: the bar goes")
+SP.db.totemDurations[8143] = 10
+cast(8143)
+now = now + 9
+check(SP.TotemBeat(2) ~= nil, "still beating at the end")
+now = now + 1.1
+frame()
+check(SP.TotemBeat(2) == nil and not listed.beat.shown, "run out: the bar goes")
+SP.db.totemDurations[8143] = nil
+-- the aura of Healing Stream ends out of range and starts over inside
+local homeY = py
+cast(5394)
+now = now + 3
+frame()
+check(near(SP.TotemBeat(3), .5), "in range it counts from the drop")
+py = homeY + 500
+frame()
+check(SP.TotemBeat(3) == nil, "out of range it does nothing for you")
+now = now + 1.3
+py = homeY
+frame()
+check(near(SP.TotemBeat(3), 0), "back in range it starts over")
+now = now + 1
+check(near(SP.TotemBeat(3), .5), "and counts from there")
+now = now + .7
+cast(5394)
+check(near(SP.TotemBeat(3), 0), "a new one counts from its own drop again")
+-- Tremor does not care where you stand
+cast(8143)
+now = now + 1
+py = homeY + 500
+frame()
+check(near(SP.TotemBeat(2), .25), "Tremor keeps its beat while you are away")
+py = homeY
+-- after the fight the client's start time takes over, the beat runs on
+now = now + 1
+totems[2] = { name = SP.DisplayName(SP.TotemBySpell[8143]), start = now - 2.1, duration = 300 }
+GetTotemInfo = function(slot)
+    local t = totems[slot]
+    if not t then return false, "", 0, 0, 0 end
+    return true, t.name, t.start, t.duration, 1, 1, 8143
+end
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+frame()
+check(near(SP.TotemBeat(2), 2.1 / 4), "the client's own start time counts after the fight")
+GetTotemInfo = readable
+SP.ResetTotems()
+totems = {}
+frame()
+check(not listed.beat.shown and SP.TotemBeat(3) == nil, "a loading screen clears it")
+check(SP.BeatOf(SP.Entry("Grounding Totem")) == 10 and SP.BeatOf(SP.Entry("Searing Totem")) == nil, "a beat only where the client data has one")
+SP.OpenWindow("settings")
+
 -- radar: north of you and looking north is up, looking west puts it right
 local here = { north = 0, west = 0 }
 local x, y = SP.RadarProject(here, 0, 10, 0)
