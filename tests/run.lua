@@ -299,6 +299,24 @@ check(progress[1].slot == 2 and progress[1].state == "done", "earth done")
 check(progress[2].state == "done", "fire done")
 check(progress[3].state == "active", "water active")
 check(progress[4].state == "locked", "air locked at 24")
+check(progress[3].step == 2 and progress[3].next == 1530 and progress[3].giver == SP.StepGivers[1530], "water: the map shows where the quest in the log comes from")
+-- Call of Air from Thunder Bluff turned in: the chain goes on at Freewind Post
+level = 30
+for _, id in ipairs({ 1531, 1532, 96136 }) do completed[id] = true end
+local air = SP.QuestProgress()[4]
+check(air.state == "active" and air.step == 2 and air.next == 79360, "air: the first quest done, Elemental Aid next")
+check(air.giver and air.giver.npc == 4722 and air.giver.map == 1441, "air: the map shows the giver of the next step")
+SP.OpenWindow("quests")
+local shownNext
+for _, frame in ipairs(frames) do
+    if frame.shown and type(frame.detail) == "table" and tostring(frame.detail.text):find("Quest79360", 1, true) then shownNext = frame.detail.text end
+end
+check(shownNext and shownNext:find("2", 1, true), "air: the line names the next quest, got " .. tostring(shownNext))
+for _, id in ipairs({ 1531, 1532, 96136 }) do completed[id] = nil end
+level = 24
+for _, chain in ipairs(SP.TotemQuests) do
+    for index = 2, #chain.steps do check(SP.StepGivers[chain.steps[index]], "a giver for step " .. index .. " of " .. chain.title) end
+end
 
 -- trainer
 trainer = { { "Spell8155", "Rang8155", 4000 }, { "Spell8046", "Rang8046", 4400 } }

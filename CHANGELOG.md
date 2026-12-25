@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Totemquests: Nach der ersten Quest einer Kette nennt die Zeile die nächste Quest, und „Auf Karte“ zeigt deren Questgeber statt den der ersten Quest. Bisher sah zum Beispiel „Ruf der Luft“ nach der Abgabe in Donnerfels noch unerledigt aus. Das gilt für alle Ketten, Völker und Fraktionen.
+
 ## 1.1.1
 
 - Kartenfenster: Der Knopf „Weltkarte“ ist weg. Er konnte dazu führen, dass WoW seine Weltkarte im Kampf mit „Aktion blockiert“ sperrt.
