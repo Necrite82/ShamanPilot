@@ -8,7 +8,7 @@
 ## Author: Necrite82
 ## IconTexture: Interface\AddOns\ShamanPilot\Media\ShamanPilot
 ## AddonCompartmentFunc: ShamanPilot_Toggle
-## OptionalDeps: TomTom
+## OptionalDeps: TomTom, MaxDps
 ## SavedVariablesPerCharacter: ShamanPilotDB
 
 Locale.lua
@@ -38,4 +38,5 @@ Swing.lua
 Gear.lua
 MapView.lua
 Window.lua
+MaxDps.lua
 Core.lua

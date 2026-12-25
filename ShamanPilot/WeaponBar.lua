@@ -58,6 +58,7 @@ end
 
 local function iconButton(name, parent, size)
     local button = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+    if SP.ShareButton then SP.ShareButton(button) end
     button:SetSize(size, size)
     button:RegisterForClicks("AnyUp", "AnyDown")
     button.icon = button:CreateTexture(nil, "ARTWORK")
@@ -297,6 +298,7 @@ function SP.CreateWeaponBar()
                 main.spell, main.known = self.spell, true
                 main.icon:SetTexture(SP.SpellIcon(self.spell) or 134400)
                 main.icon:SetDesaturated(false)
+                if SP.TellMaxDps then SP.TellMaxDps() end
             end)
             button:Hide()
             fold.buttons[index] = button

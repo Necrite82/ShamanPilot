@@ -99,6 +99,7 @@ local function initialize()
     part("CreateRadar")
     part("CreateBalance")
     part("CreateSwing")
+    part("HookMaxDps")
     SP.CreateWindow()
     SP.RefreshSetLabel()
     for _, event in ipairs(watched) do pcall(events.RegisterEvent, events, event) end
