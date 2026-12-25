@@ -24,6 +24,7 @@ end
 -- set in its attributes, also during combat.
 local function actionRow(name, height)
     local button = CreateFrame("Button", name, bar, "SecureActionButtonTemplate,BackdropTemplate")
+    if SP.ShareButton then SP.ShareButton(button) end
     button:SetSize(WIDTH - 12, height or ROW)
     button:RegisterForClicks("AnyUp", "AnyDown")
     backdrop(button, .11, .13, .17, 1)

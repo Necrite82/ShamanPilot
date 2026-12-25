@@ -38,6 +38,7 @@ end
 
 local function iconButton(name, template, parent)
     local button = CreateFrame("Button", name, parent or bar, template)
+    if template and SP.ShareButton then SP.ShareButton(button) end
     button:SetSize(SIZE, SIZE)
     button:RegisterForClicks("AnyUp", "AnyDown")
     button.icon = button:CreateTexture(nil, "ARTWORK")

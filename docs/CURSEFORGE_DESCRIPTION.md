@@ -71,6 +71,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 |---|---|---|
 | **TomTom** | optional | An arrow for every waypoint |
 | **GearPilot Forever** | optional | Upgrades for your level now, opened from the gear page |
+| **MaxDps** | optional | Lights up the next totem right on the ShamanPilot bars |
 
 ## 🛡️ Fair play
 - **Never acts on its own:** every totem, imbue and shield needs your click or key.
@@ -156,6 +157,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 |---|---|---|
 | **TomTom** | optional | Ein Pfeil für jeden Wegpunkt |
 | **GearPilot Forever** | optional | Upgrades für deine jetzige Stufe, direkt von der Ausrüstungsseite |
+| **MaxDps** | optional | Lässt das nächste Totem direkt auf den ShamanPilot-Leisten aufleuchten |
 
 ## 🛡️ Fair Play
 - **Handelt nie von selbst:** Jedes Totem, jeder Waffenzauber und jeder Schild braucht deinen Klick oder Tastendruck.

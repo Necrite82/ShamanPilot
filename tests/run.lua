@@ -165,6 +165,27 @@ function methods:IsMouseOver() return false end
 function methods:GetStringHeight() return 14 end
 function methods:IsVisible() return self.shown ~= false and (not self.parent or not self.parent.IsVisible or self.parent:IsVisible()) end
 
+function hooksecurefunc(target, name, after)
+    if type(target) == "string" then target, name, after = _G, target, name end
+    local before = target[name]
+    target[name] = function(...)
+        local a, b, c, d = before(...)
+        after(...)
+        return a, b, c, d
+    end
+end
+
+-- MaxDps, the rotation helper: it forgets every button, looks at the bars
+-- and then lights up the next spell
+MaxDps = { Spells = {}, rotationEnabled = true, fetches = 0 }
+function MaxDps:AddButton(id, button)
+    self.Spells[id] = self.Spells[id] or {}
+    table.insert(self.Spells[id], button)
+end
+function MaxDps:FetchBlizzard() end
+function MaxDps:Fetch() self.Spells = {} self:FetchBlizzard() end
+function MaxDps:ButtonFetch() self.fetches = self.fetches + 1 self:Fetch() end
+
 local SP = {}
 local function load(file)
     local chunk = assert(loadfile(root .. "/ShamanPilot/" .. file:gsub("\\", "/")))
@@ -544,6 +565,30 @@ combat = false
 core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
 check(ShamanPilotTotem2:GetAttribute("spell") == stoneclaw:GetAttribute("spell"), "list bar follows after the fight")
 check(not SP.CompactPending(), "nothing left waiting")
+SP.db.activeSet = "solo"
+SP.SettingsChanged()
+
+-- MaxDps finds the totems on our bars, and looks again only when they change
+local function lit(id, frame)
+    for _, button in ipairs(MaxDps.Spells[id] or {}) do if button == frame then return true end end
+end
+MaxDps:Fetch()
+check(lit(ShamanPilotSlot2Set1:GetAttribute("spell"), ShamanPilotSlot2Set1), "MaxDps knows the earth button")
+check(lit(2484, flyoutTotem(2, "Earthbind Totem")), "MaxDps knows the totems in the fold-out")
+check(lit(ShamanPilotTotem2:GetAttribute("spell"), ShamanPilotTotem2), "MaxDps knows the list bar")
+check(lit(ShamanPilotweaponButton:GetAttribute("spell"), ShamanPilotweaponButton), "MaxDps knows the imbue button")
+check(not lit(ShamanPilotKey2:GetAttribute("spell"), ShamanPilotKey2), "the hidden key button stays ours")
+local fetched = MaxDps.fetches
+SP.SettingsChanged()
+check(MaxDps.fetches == fetched, "nothing changed: MaxDps need not look again")
+SP.db.activeSet = "free"
+SP.SettingsChanged()
+check(MaxDps.fetches > fetched, "another set: MaxDps looks again")
+combat = true
+click(flyoutTotem(2, "Earthbind Totem"), "RightButton")
+check(lit(2484, freeEarth), "a pick in combat reaches MaxDps")
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
 SP.db.activeSet = "solo"
 SP.SettingsChanged()
 
