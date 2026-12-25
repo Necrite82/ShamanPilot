@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 1.1.1
 
 - MaxDps: Totems, Waffenverzauberung und Schild auf den ShamanPilot-Leisten zählen für MaxDps als Aktionsknöpfe. MaxDps lässt sie aufleuchten und meldet nicht mehr „Spell not found on action bars“. Ein Totem, das nur in der Ausklappleiste liegt, leuchtet dort, sobald sie offen ist.
 

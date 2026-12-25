@@ -1,0 +1,5 @@
+# ShamanPilot 1.1.1
+
+- **MaxDps:** totems, weapon imbue and shield on the ShamanPilot bars now count as action buttons for MaxDps. It lights them up and no longer reports "Spell not found on action bars". A totem that only sits in a fold-out lights up there once you open it.
+
+Neu: MaxDps lässt die Totems direkt auf den ShamanPilot-Leisten aufleuchten, statt „Spell not found on action bars“ zu melden.
