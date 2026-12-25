@@ -1080,6 +1080,107 @@ local share, beat = SP.TotemBeat(3)
 check(beat == 2 and math.abs(share - .5) < .01, "half a beat, got " .. tostring(share))
 check(SP.TotemBeat(2) == nil, "Stoneskin has no beat")
 
+-- the beat in a fight, where the client hides the totems: our own clock
+local function frame(delta)
+    now = now + (delta or 0)
+    ShamanPilotBar.scripts.OnUpdate(ShamanPilotBar, .3)
+    ShamanPilotTotemBar.scripts.OnUpdate(ShamanPilotTotemBar, .3)
+end
+local function near(value, wanted) return value and math.abs(value - wanted) < .01 end
+local readable = GetTotemInfo
+totems = {}
+SP.ResetTotems()
+now = now + 20
+combat = true
+GetTotemInfo = function() return nil end
+cast(8143)
+frame(.1)
+local listed = ShamanPilotTotem2
+local shownSlot = ShamanPilotSlot2Set1
+check(listed.beat.shown and shownSlot.beat.shown, "Tremor: a bar on both bars")
+check(not listed.flash.shown and not shownSlot.flash.shown, "no flash for the drop itself")
+frame(1.9)
+check(near(shownSlot.beat.width, .5 * 34) and near(listed.beat.width, .5 * 26), "half way after two of four seconds")
+frame(2.1)
+check(listed.flash.shown and shownSlot.flash.shown, "a flash when it works")
+frame(.4)
+check(not listed.flash.shown and listed.beat.shown, "the flash is short, the bar runs on")
+SP.db.pulseFlash = false
+frame(3.6)
+check(not listed.flash.shown and listed.beat.shown, "the flash can be off")
+SP.db.pulseFlash = true
+SP.db.pulse = false
+frame()
+check(not listed.beat.shown and not shownSlot.beat.shown and not listed.beatTrack.shown and not listed.flash.shown, "all of it can be off")
+SP.db.pulse = true
+now = now + 1
+cast(8143)
+check(near(SP.TotemBeat(2), 0), "dropped again: the beat starts over")
+cast(8071)
+frame()
+check(not listed.beat.shown, "another totem without a beat: the bar goes")
+cast(8143)
+now = now + 6
+core.scripts.OnEvent(core, "PLAYER_TOTEM_UPDATE", 2)
+frame()
+check(SP.TotemBeat(2) == nil and not listed.beat.shown and not shownSlot.beat.shown, "destroyed in a fight: the bar goes")
+cast(8143)
+cast(SP.TOTEMIC_RECALL)
+frame()
+check(SP.TotemBeat(2) == nil and not listed.beat.shown, "recalled: the bar goes")
+SP.db.totemDurations[8143] = 10
+cast(8143)
+now = now + 9
+check(SP.TotemBeat(2) ~= nil, "still beating at the end")
+now = now + 1.1
+frame()
+check(SP.TotemBeat(2) == nil and not listed.beat.shown, "run out: the bar goes")
+SP.db.totemDurations[8143] = nil
+-- the aura of Healing Stream ends out of range and starts over inside
+local homeY = py
+cast(5394)
+now = now + 3
+frame()
+check(near(SP.TotemBeat(3), .5), "in range it counts from the drop")
+py = homeY + 500
+frame()
+check(SP.TotemBeat(3) == nil, "out of range it does nothing for you")
+now = now + 1.3
+py = homeY
+frame()
+check(near(SP.TotemBeat(3), 0), "back in range it starts over")
+now = now + 1
+check(near(SP.TotemBeat(3), .5), "and counts from there")
+now = now + .7
+cast(5394)
+check(near(SP.TotemBeat(3), 0), "a new one counts from its own drop again")
+-- Tremor does not care where you stand
+cast(8143)
+now = now + 1
+py = homeY + 500
+frame()
+check(near(SP.TotemBeat(2), .25), "Tremor keeps its beat while you are away")
+py = homeY
+-- after the fight the client's start time takes over, the beat runs on
+now = now + 1
+totems[2] = { name = SP.DisplayName(SP.TotemBySpell[8143]), start = now - 2.1, duration = 300 }
+GetTotemInfo = function(slot)
+    local t = totems[slot]
+    if not t then return false, "", 0, 0, 0 end
+    return true, t.name, t.start, t.duration, 1, 1, 8143
+end
+combat = false
+core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+frame()
+check(near(SP.TotemBeat(2), 2.1 / 4), "the client's own start time counts after the fight")
+GetTotemInfo = readable
+SP.ResetTotems()
+totems = {}
+frame()
+check(not listed.beat.shown and SP.TotemBeat(3) == nil, "a loading screen clears it")
+check(SP.BeatOf(SP.Entry("Grounding Totem")) == 10 and SP.BeatOf(SP.Entry("Searing Totem")) == nil, "a beat only where the client data has one")
+SP.OpenWindow("settings")
+
 -- radar: north of you and looking north is up, looking west puts it right
 local here = { north = 0, west = 0 }
 local x, y = SP.RadarProject(here, 0, 10, 0)
@@ -1504,6 +1605,161 @@ do
     check(errorNow == nil, "a loading screen destroys nothing")
     UnitPosition, UnitIsDeadOrGhost, GetTotemInfo, issecretvalue, UIErrorsFrame, C_Spell.GetSpellDescription, C_Timer = old[1], old[2], old[3], old[4], old[5], old[6], old[7]
     SP.ResetTotems()
+end
+
+-- Maelstrom Weapon and instant spells: read from cast time and mana cost in a fight
+do
+    local real = { C_Spell.GetSpellInfo, C_Spell.GetSpellPowerCost, C_UnitAuras.GetPlayerAuraBySpellID, C_Secrets.ShouldSpellAuraBeSecret, SP.BestSpell, SP.Knows, SP.SpellCooling, C_SpellActivationOverlay }
+    local ids = { ["Lightning Bolt"] = 403, ["Healing Wave"] = 331, ["Chain Lightning"] = 421, ["Earth Shock"] = 8042 }
+    local base = { [403] = { 2000, 50 }, [331] = { 2500, 80 }, [421] = { 1500, 120 }, [8042] = { 0, 60 } }
+    local talents = { [408498] = true, [16164] = true }
+    local ends
+    local stacks, haste, swift, clear, cooling, listed, blocked = 0, 1, false, false, {}, true, false
+    SP.BestSpell = function(name) return ids[name] end
+    SP.Knows = function(id) return talents[id] == true end
+    SP.SpellCooling = function(id) return cooling[id] == true end
+    C_Spell.GetSpellInfo = function(id)
+        if blocked then return nil end
+        local cast = base[id][1] * haste
+        if id == 403 then cast = cast * (1 - .2 * stacks) end
+        if swift then cast = 0 end
+        return { castTime = math.floor(cast + .5) }
+    end
+    C_Spell.GetSpellPowerCost = function(id)
+        if blocked then return nil end
+        local cost = base[id][2]
+        if id == 403 then cost = cost * (1 - .2 * stacks) end
+        if clear and id ~= 331 then cost = 0 end
+        cost = math.floor(cost + .5)
+        if cost == 0 and not listed then return nil end
+        return { { type = 0, cost = cost } }
+    end
+    local secret = false
+    C_Secrets.ShouldSpellAuraBeSecret = function() return secret end
+    C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+        if secret then error("Auras cannot be accessed") end
+        if id == 408505 and stacks > 0 then return { applications = stacks, expirationTime = ends } end
+    end
+    local function look() ShamanPilotProcWatch.scripts.OnUpdate(ShamanPilotProcWatch, .2) end
+    local procs = ShamanPilotProcs
+
+    combat = false
+    look()
+    check(not procs.shown, "no stacks out of a fight: nothing to see")
+    stacks = 2
+    check(SP.MaelstromStacks() == 2, "out of a fight the buff itself counts")
+    -- in the fight only price and cast time are left; the price learned with two stacks holds
+    combat, secret = true, true
+    for _, count in ipairs({ 2, 3, 1, 4, 0, 5 }) do
+        stacks = count
+        check(SP.MaelstromStacks() == count, count .. " stacks from the price, got " .. tostring(SP.MaelstromStacks()))
+    end
+    look()
+    check(procs.shown and procs.track.shown and procs.icons[1].shown and procs.icons[1].spell == 403 and not procs.icons[2].shown, "five stacks: Lightning Bolt lights up")
+    listed = false
+    check(SP.MaelstromStacks() == 5, "a free spell without a price is five stacks too")
+    stacks, haste = 3, .7
+    check(SP.MaelstromStacks() == 3, "haste does not disturb the count")
+    look()
+    check(procs.shown and procs.track.shown and not procs.icons[1].shown, "three stacks: boxes, no icon")
+    haste, clear = 1, true
+    check(SP.MaelstromStacks() == 3 and SP.IsClearcasting(), "Clearcasting: the cast time counts the stacks")
+    look()
+    check(procs.icons[1].shown and procs.icons[1].spell == 16246 and procs.icons[1].text.text == "gratis", "Clearcasting shows as free")
+    clear, listed, swift, stacks = false, true, true, 2
+    check(SP.MaelstromStacks() == 2, "Nature's Swiftness is no stack")
+    check(#SP.InstantSpells() == 3, "Nature's Swiftness: every spell with a cast time")
+    cooling[421] = true
+    check(#SP.InstantSpells() == 2, "not the one on cooldown")
+    cooling[421], swift, stacks = nil, false, 0
+    look()
+    check(procs.shown and procs.track.shown and not procs.icons[1].shown, "in a fight the empty boxes stay")
+    -- the time left: 30 seconds from every new stack
+    stacks = 1
+    look()
+    check(procs.time.text == "30", "a first stack: 30 seconds, got " .. tostring(procs.time.text))
+    now = now + 10
+    look()
+    check(procs.time.text == "20", "it runs down")
+    stacks = 2
+    look()
+    check(procs.time.text == "30", "a new stack starts it over")
+    now = now + 26
+    look()
+    check(procs.time.text == "4", "the last seconds")
+    stacks = 5
+    look()
+    now = now + 12
+    look()
+    check(procs.shine.shown and procs.blinking, "five stacks: the boxes blink")
+    SP.db.maelstromBlink = false
+    look()
+    check(not procs.shine.shown and procs.track.shown, "the blinking can be off")
+    SP.db.maelstromBlink = true
+    look()
+    check(procs.shine.shown, "and on again")
+    check(procs.time.text == "18+" and procs.icons[1].time.text == "18+", "five stacks: at least this long, got " .. tostring(procs.time.text))
+    now = now + 20
+    look()
+    check(procs.time.text == "" and procs.icons[1].shown, "still there after 30 seconds: no number rather than a wrong one")
+    stacks = 1
+    look()
+    check(procs.time.text == "30" and not procs.icons[1].shown, "used and a new stack at once: starts over")
+    check(not procs.shine.shown and not procs.blinking, "used: no more blinking")
+    stacks = 0
+    look()
+    check(procs.time.text == "", "gone: no number")
+    -- Clearcasting lasts 15 seconds; a new one right after a shock starts over
+    clear = true
+    look()
+    now = now + 6
+    look()
+    check(procs.icons[1].spell == 16246 and procs.icons[1].time.text == "9", "Clearcasting: nine seconds left, got " .. tostring(procs.icons[1].time.text))
+    SP.ProcCast(331)
+    look()
+    check(procs.icons[1].time.text == "9", "a heal does not use it up")
+    SP.ProcCast(8042)
+    look()
+    check(procs.icons[1].time.text == "15", "a new one after a shock")
+    clear = false
+    look()
+    -- out of a fight the client tells the time, and the fight goes on from there
+    combat, secret, stacks, ends = false, false, 5, now + 22
+    look()
+    check(procs.time.text == "22", "read from the buff: exact, no plus")
+    combat, secret = true, true
+    now = now + 2
+    look()
+    check(procs.time.text == "20+", "the fight goes on from there")
+    stacks = 0
+    look()
+    -- the client gives nothing at all: no guess, only its own signal
+    blocked = true
+    look()
+    check(SP.MaelstromStacks() == nil and not procs.shown, "nothing readable, nothing shown")
+    C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return id == 403 end }
+    look()
+    check(procs.shown and not procs.track.shown and procs.icons[1].spell == 403, "the client's own signal still counts")
+    C_SpellActivationOverlay, blocked = nil, false
+    talents[408498] = nil
+    check(SP.MaelstromStacks() == nil, "no boxes without the talent")
+    talents[408498] = true
+    stacks = 5
+    SP.db.maelstrom, SP.db.procs = false, false
+    look()
+    check(not procs.shown, "both off: nothing")
+    SP.PreviewProcs()
+    check(not procs.shown, "no preview while it is off")
+    SP.db.maelstrom, SP.db.procs = true, true
+    SP.ProcDebug()
+    combat, secret, stacks = false, false, 0
+    SP.PreviewProcs()
+    check(procs.shown, "preview")
+    now = now + 13
+    look()
+    check(not procs.shown, "preview ends")
+    C_Spell.GetSpellInfo, C_Spell.GetSpellPowerCost, C_UnitAuras.GetPlayerAuraBySpellID, C_Secrets.ShouldSpellAuraBeSecret, SP.BestSpell, SP.Knows, SP.SpellCooling, C_SpellActivationOverlay = real[1], real[2], real[3], real[4], real[5], real[6], real[7], real[8]
+    SP.OpenWindow("settings")
 end
 
 -- The set chosen in combat: "Drop all" has the new totems ready as a sequence, and Riptide is a talent

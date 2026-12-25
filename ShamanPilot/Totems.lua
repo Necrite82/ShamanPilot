@@ -186,20 +186,71 @@ function SP.TotemOutOfRange(slot)
     return reach ~= nil and distance > reach
 end
 
--- How often a totem does its work, in seconds (client data). Returns how far
--- the current beat is, 0 to 1. It starts with the totem, so it is close, not exact.
+-- How often a totem does its work, in seconds: the period of the spell its
+-- creature runs (client data of build 1.60.1.71619, the same for every rank).
+-- None of these spells is marked to work at once, so the first beat comes one
+-- period after the drop. Searing Totem has no period there and gets no beat.
 local BEATS = {
-    ["Tremor Totem"] = 4, ["Earthbind Totem"] = 3, ["Stoneclaw Totem"] = 2, ["Magma Totem"] = 2,
-    ["Healing Stream Totem"] = 2, ["Mana Spring Totem"] = 2, ["Mana Tide Totem"] = 3,
-    ["Poison Cleansing Totem"] = 5, ["Disease Cleansing Totem"] = 5,
+    ["Tremor Totem"] = 4,             -- 8145
+    ["Earthbind Totem"] = 3,          -- 6474
+    ["Stoneclaw Totem"] = 2,          -- 5728
+    ["Magma Totem"] = 2,              -- 8188
+    ["Poison Cleansing Totem"] = 5,   -- 8167
+    ["Disease Cleansing Totem"] = 5,  -- 8172
+    ["Grounding Totem"] = 10,         -- 8179
+    ["Healing Stream Totem"] = 2,     -- 5672
+    ["Mana Spring Totem"] = 2,        -- 5677
+    ["Mana Tide Totem"] = 3,          -- 16191
 }
+-- These put an aura on you that ticks by itself: it ends when you leave the
+-- range and starts over when you come back.
+local AURAS = { ["Healing Stream Totem"] = true, ["Mana Spring Totem"] = true, ["Mana Tide Totem"] = true }
+local FLASH = .35
+local rhythm = {}
 
-function SP.TotemBeat(slot)
+function SP.BeatOf(entry)
+    return entry and BEATS[entry.name]
+end
+
+-- the beat of the totem that stands in a slot, and since when it counts
+local function beating(slot)
     local own = records[slot]
     local entry = own and SP.TotemBySpell[own.spell]
-    local beat = entry and BEATS[entry.name]
-    if not beat or own.start + own.duration <= SP.Now() then return end
-    return (SP.Now() - own.start) % beat / beat, beat
+    local beat = SP.BeatOf(entry)
+    if not beat or own.start + own.duration <= SP.Now() then rhythm[slot] = nil return end
+    local run = rhythm[slot]
+    -- after a fight the client's own start time replaces ours: still the same totem
+    if not run or run.spell ~= own.spell or math.abs(run.start - own.start) > .5 then
+        run = { spell = own.spell }
+        rhythm[slot] = run
+    end
+    run.start = own.start
+    return beat, run, entry
+end
+
+-- called a few times a second: did you leave the range of an aura totem, or come back?
+function SP.FollowBeat(slot)
+    local _, run, entry = beating(slot)
+    if not run or not AURAS[entry.name] then return end
+    local distance = SP.TotemDistance(slot)
+    local _, reach = SP.TotemSpot(slot)
+    if not distance or not reach then return end
+    if distance > reach then
+        run.away = true
+    elseif run.away then
+        run.away, run.from = nil, SP.Now()
+    end
+end
+
+-- How far the current beat is, 0 to 1, its length, and how strong the flash
+-- of the last one still is. Counted from the drop: close, not exact.
+function SP.TotemBeat(slot)
+    local beat, run = beating(slot)
+    if not beat or run.away then return end
+    local passed = math.max(0, SP.Now() - (run.from or run.start))
+    local since = passed % beat
+    local flash = passed >= beat and since < FLASH and 1 - since / FLASH or 0
+    return since / beat, beat, flash
 end
 
 function SP.ActiveSet()
@@ -451,6 +502,7 @@ end
 function SP.ResetTotems()
     visit = visit + 1
     wipe(records)
+    wipe(rhythm)
     wipe(placed)
     wipe(dropped)
 end

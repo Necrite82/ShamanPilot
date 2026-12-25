@@ -55,13 +55,9 @@ local function iconButton(name, template, parent)
     button.time = outlined(button, 12)
     button.time:SetPoint("BOTTOM", button, "BOTTOM", 0, 2)
     -- the beat of totems that work in pulses, and how many of the group are in range
-    button.beat = button:CreateTexture(nil, "OVERLAY")
-    button.beat:SetPoint("TOPLEFT", 1, -1)
-    button.beat:SetSize(1, 3)
-    button.beat:SetColorTexture(1, .95, .6, .95)
-    button.beat:Hide()
+    SP.AddBeat(button, button.icon, SIZE)
     button.near = outlined(button, 10)
-    button.near:SetPoint("TOPRIGHT", -1, -4)
+    button.near:SetPoint("TOPRIGHT", -1, -7)
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     button.border = button:CreateTexture(nil, "BACKGROUND")
     button.border:SetPoint("TOPLEFT", -1, 1)
@@ -336,17 +332,12 @@ end
 -- runs every frame, so the beat moves smoothly
 local function paintBeats()
     for _, slot in ipairs(SP.SlotOrder) do
-        local share
-        if SP.db.pulse then share = SP.TotemBeat(slot) end
+        local share, flash, _
+        if SP.db.pulse then share, _, flash = SP.TotemBeat(slot) end
         local list = { callButtons[slot] }
         for _, button in ipairs(buttons[slot]) do list[#list + 1] = button end
         for _, button in ipairs(list) do
-            if share and button:IsShown() then
-                button.beat:SetWidth(math.max(1, share * (SIZE - 2)))
-                button.beat:Show()
-            else
-                button.beat:Hide()
-            end
+            SP.PaintBeat(button, button:IsShown() and share or nil, flash)
         end
     end
 end
@@ -395,6 +386,7 @@ local function paintSlot(slot, main, extra)
     local look = { color = SP.Elements[slot].color, state = SP.TotemState(slot), out = SP.TotemOutOfRange(slot) }
     if SP.db.groupRange and SP.GroupInRange then look.near, look.total = SP.GroupInRange(slot) end
     SP.RangeSeen(slot, look.out)
+    SP.FollowBeat(slot)
     look.standing = SP.StandingTotem(slot, look.state)
     if main then
         for _, button in ipairs(buttons[slot]) do paintButton(button, slot, look) end
@@ -412,6 +404,7 @@ end
 local function tooltip(self)
     SP.BarTooltip(self, (self.home or bar).direction or SP.FoldDirection(), self.inside)
     if self.spell then GameTooltip:SetSpellByID(self.spell) else GameTooltip:SetText(self.title or "ShamanPilot") end
+    SP.BeatHint(self.entry)
     if self.totems then GameTooltip:AddLine(self.totems, .8, .83, .86, true) end
     if self.standing then
         GameTooltip:AddLine(" ")

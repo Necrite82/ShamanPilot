@@ -53,6 +53,7 @@ local function actionRow(name, height)
         end
         SP.TooltipAt(self, "ANCHOR_RIGHT")
         GameTooltip:SetSpellByID(self.spell)
+        SP.BeatHint(self.entry)
         if self.hint then GameTooltip:AddLine(self.hint, .6, .65, .7, true) end
         if not SP.db.lockBar then GameTooltip:AddLine(L("Shift + drag moves the bar while it is unlocked."), .94, .82, .54, true) end
         GameTooltip:Show()
@@ -205,6 +206,7 @@ local function paintTotem(slot)
     row:SetBackdropBorderColor(missing and .79 or .17, missing and .54 or .2, missing and .17 or .25, 1)
     local out = SP.TotemOutOfRange(slot)
     SP.RangeSeen(slot, out)
+    SP.FollowBeat(slot)
     if out then
         row:SetBackdropColor(.45, .08, .08, 1)
     else
@@ -398,6 +400,7 @@ function SP.CreateBar()
         row:HookScript("OnClick", function(_, button, down)
             if button == "RightButton" and not down then SP.OpenTotems() end
         end)
+        SP.AddBeat(row, row.icon, ROW - 6)
         row.stripe = row:CreateTexture(nil, "BORDER")
         row.stripe:SetPoint("TOPLEFT", 1, -1)
         row.stripe:SetPoint("BOTTOMLEFT", 1, 1)
@@ -468,6 +471,12 @@ function SP.CreateBar()
     bar.warning:SetJustifyH("LEFT")
     bar.warning:Hide()
     bar:SetScript("OnUpdate", function(_, delta)
+        -- every frame, so the beat moves smoothly
+        for _, slot in ipairs(SP.SlotOrder) do
+            local share, flash, _
+            if SP.db.pulse then share, _, flash = SP.TotemBeat(slot) end
+            SP.PaintBeat(rows[slot], share, flash)
+        end
         elapsed = elapsed + delta
         if elapsed < .25 then return end
         elapsed = 0
