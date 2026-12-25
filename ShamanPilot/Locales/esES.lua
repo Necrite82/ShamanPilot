@@ -218,7 +218,6 @@ SP.Translations[locale] = {
     ["or drag the corner of the unlocked bar"] = "o arrastra la esquina de la barra desbloqueada",
     ["Click: set waypoint"] = "Clic: fijar punto de ruta",
     ["Set waypoint"] = "Fijar punto de ruta",
-    ["World map"] = "Mapa del mundo",
     ["ShamanPilot cannot draw this map. The waypoint still works."] = "ShamanPilot no puede dibujar este mapa. El punto de ruta funciona igualmente.",
     ["Show fish oil and fish scales on the bar"] = "Mostrar aceite de pescado y escamas en la barra",
     ["Only once you know Water Walking or Water Breathing."] = "Solo cuando conozcas Caminar sobre el agua o Respiración acuática.",

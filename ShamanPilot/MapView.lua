@@ -313,16 +313,8 @@ local function build()
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -12)
     title:SetJustifyH("LEFT")
     title:SetWordWrap(false)
-    local world = redButton(frame, 96, L("World map"), function()
-        if not state.map then return end
-        if WorldMapFrame and WorldMapFrame.SetMapID then
-            if not WorldMapFrame:IsShown() and ToggleWorldMap then ToggleWorldMap() end
-            WorldMapFrame:SetMapID(state.map)
-        end
-    end)
-    world:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -10)
     local zoomIn = redButton(frame, 26, "+", function() Map.Zoom(1.25) end)
-    zoomIn:SetPoint("RIGHT", world, "LEFT", -6, 0)
+    zoomIn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -10)
     local zoomOut = redButton(frame, 26, "-", function() Map.Zoom(.8) end)
     zoomOut:SetPoint("RIGHT", zoomIn, "LEFT", -4, 0)
     title:SetPoint("RIGHT", zoomOut, "LEFT", -10, 0)
