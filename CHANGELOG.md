@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 - Totemquests: Nach der ersten Quest einer Kette nennt die Zeile die nächste Quest, und „Auf Karte“ zeigt deren Questgeber statt den der ersten Quest. Bisher sah zum Beispiel „Ruf der Luft“ nach der Abgabe in Donnerfels noch unerledigt aus. Das gilt für alle Ketten, Völker und Fraktionen.
+- Totemquests: Sobald du das Totem eines Elements hast, gilt seine Kette als erledigt. Weitere Quests der Kette stehen dort als „optional weiter“. Erkannt wird das an der Quest, die das Totem als Belohnung gibt, oder am Totem in Taschen oder Bank. Beispiel: „Ruf der Luft“ gibt das Lufttotem schon mit der ersten Quest, „Elementare Hilfe“ und die Quests danach sind optional.
 
 ## 1.1.1
 

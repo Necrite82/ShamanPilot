@@ -20,6 +20,13 @@ local function done(id)
     return Call(api or IsQuestFlaggedCompleted, id) == true
 end
 
+-- the totem of the element in your bags (or bank): the chain has done its job
+local function holdsTotem(slot)
+    local item = SP.Elements[slot] and SP.Elements[slot].item
+    local count = item and (Number(Call(C_Item and C_Item.GetItemCount, item, true)) or Number(Call(GetItemCount, item, true)))
+    return count ~= nil and count > 0
+end
+
 local function inLog(id)
     local api = C_QuestLog and C_QuestLog.GetLogIndexForQuestID
     local index = api and Number(Call(api, id))
@@ -40,27 +47,33 @@ function SP.QuestProgress()
         local best
         for _, chain in ipairs(SP.TotemQuests) do
             if chain.element == slot and fitsPlayer(chain) then
-                local finished, current = 0, nil
+                local finished, current, rewarded = 0, nil, false
                 for index, id in ipairs(chain.steps) do
-                    if done(id) then finished = index end
+                    if done(id) then
+                        finished = index
+                        if SP.TotemRewards and SP.TotemRewards[id] then rewarded = true end
+                    end
                     if not current and inLog(id) then current = index end
                 end
                 local score = finished * 10 + (current and 5 or 0) + SP.GiverNearness(chain.giver)
                 if not best or score > best.score then
-                    best = { chain = chain, score = score, finished = finished, current = current }
+                    best = { chain = chain, score = score, finished = finished, current = current, rewarded = rewarded }
                 end
             end
         end
         if best then
             local chain = best.chain
             local state = "open"
-            if best.finished == #chain.steps then state = "done"
+            -- once the totem is yours, what is left of the chain is optional
+            local optional = best.finished < #chain.steps and (best.rewarded or holdsTotem(slot))
+            if best.finished == #chain.steps or optional then state = "done"
             elseif best.current or best.finished > 0 then state = "active"
             elseif level < chain.level then state = "locked" end
             local step = best.current or math.min(best.finished + 1, #chain.steps)
             result[#result + 1] = {
                 slot = slot, level = chain.level, state = state, giver = stepGiver(chain, step),
                 step = step, steps = #chain.steps, quest = chain.steps[1], next = chain.steps[step],
+                optional = optional or nil,
             }
         end
     end

@@ -28,6 +28,7 @@ IMBUES = ("Rockbiter Weapon", "Flametongue Weapon", "Frostbrand Weapon", "Windfu
 SHIELDS = ("Lightning Shield", "Water Shield", "Earth Shield")
 ZONES = None
 ELEMENTS = {"Call of Earth": 2, "Call of Fire": 1, "Call of Water": 3, "Call of Air": 4}
+TOTEM_ITEMS = {5175, 5176, 5177, 5178}       # Earth, Fire, Water and Air Totem
 
 
 # Trainers teach these although their numbers lie among the rune abilities; Riptide and the first Mana Tide Totem are
@@ -199,7 +200,14 @@ def quests(db):
             seen.add(current)
             steps.append(current)
             current = field(qx[current], 7)
+        rewards = {}
+        for step in steps:
+            reward = field(db.qrw[step], 4) if db.qrw[step] is not None else None
+            for item in ids(reward):
+                if item in TOTEM_ITEMS:
+                    rewards[step] = item
         chains.append({"element": ELEMENTS.get(title, 0), "title": title, "level": minimum or level,
+                       "rewards": rewards,
                        "races": num(field(extra, 1)), "faction": "A" if "A" in flag else "H" if "H" in flag else "",
                        "steps": steps, "giver": giver_of(qg, spots, world, qid),
                        "givers": {step: giver_of(qg, spots, world, step) for step in steps[1:]}})
@@ -448,6 +456,14 @@ def write_quests(chains, build):
     out.append("SP.StepGivers = {")
     for step in sorted(givers):
         out.append("    [%d] = %s," % (step, giver_lua(givers[step])))
+    out.append("}")
+    # the quests that hand out the totem of their element: later steps are optional
+    rewards = {}
+    for c in chains:
+        rewards.update(c["rewards"])
+    out.append("SP.TotemRewards = {")
+    for step in sorted(rewards):
+        out.append("    [%d] = %d," % (step, rewards[step]))
     out.append("}")
     (DATA / "Quests.lua").write_text("\n".join(out) + "\n", encoding="utf-8")
 

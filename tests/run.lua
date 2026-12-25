@@ -292,7 +292,8 @@ check(errorText == nil, "recall does not warn")
 check(ShamanPilotImbue.time.text == "10:00", "imbue time, got " .. tostring(ShamanPilotImbue.time.text))
 check(ShamanPilotShield.time.text == "3 Ladungen", "shield charges")
 
--- quests
+-- quests (the Air Totem only once Call of Air hands it out)
+bags[5178] = 0
 local progress = SP.QuestProgress()
 check(#progress == 4, "four elements")
 check(progress[1].slot == 2 and progress[1].state == "done", "earth done")
@@ -304,15 +305,24 @@ check(progress[3].step == 2 and progress[3].next == 1530 and progress[3].giver =
 level = 30
 for _, id in ipairs({ 1531, 1532, 96136 }) do completed[id] = true end
 local air = SP.QuestProgress()[4]
-check(air.state == "active" and air.step == 2 and air.next == 79360, "air: the first quest done, Elemental Aid next")
+check(air.state == "done" and air.optional and air.step == 2 and air.next == 79360, "air: the totem came with the first quest, the rest is optional")
 check(air.giver and air.giver.npc == 4722 and air.giver.map == 1441, "air: the map shows the giver of the next step")
 SP.OpenWindow("quests")
 local shownNext
 for _, frame in ipairs(frames) do
     if frame.shown and type(frame.detail) == "table" and tostring(frame.detail.text):find("Quest79360", 1, true) then shownNext = frame.detail.text end
 end
-check(shownNext and shownNext:find("2", 1, true), "air: the line names the next quest, got " .. tostring(shownNext))
-for _, id in ipairs({ 1531, 1532, 96136 }) do completed[id] = nil end
+check(shownNext and shownNext:find("erledigt", 1, true) and shownNext:find("optional", 1, true), "air: done, the rest marked optional, got " .. tostring(shownNext))
+-- a chain without known rewards: the totem in the bags counts
+completed[1531], completed[1532] = nil, nil
+air = SP.QuestProgress()[4]
+check(air.state == "active" and not air.optional, "air: not done without the totem")
+bags[5178] = 1
+air = SP.QuestProgress()[4]
+check(air.state == "done" and air.optional, "air: the Air Totem in the bags counts as done")
+completed[96136] = nil
+local water = SP.QuestProgress()[3]
+check(water.state == "active" and not water.optional, "water: still running without the Water Totem")
 level = 24
 for _, chain in ipairs(SP.TotemQuests) do
     for index = 2, #chain.steps do check(SP.StepGivers[chain.steps[index]], "a giver for step " .. index .. " of " .. chain.title) end

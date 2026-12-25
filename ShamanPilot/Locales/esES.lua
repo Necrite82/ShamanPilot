@@ -37,6 +37,7 @@ SP.Translations[locale] = {
     ["done"] = "completada",
     ["in your quest log"] = "en tu registro de misiones",
     ["step %d of %d"] = "paso %d de %d",
+    ["optional: step %d of %d"] = "opcional: paso %d de %d",
     ["open"] = "pendiente",
     ["Show on map"] = "Ver en el mapa",
     ["Waypoint set: %s"] = "Punto de ruta fijado: %s",
