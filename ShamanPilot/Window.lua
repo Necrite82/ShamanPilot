@@ -415,11 +415,12 @@ local function questsPage()
     section(L("Totem quests"), L("Quest chains from ForeverDB. Which chain you get depends on your race."))
     for _, line in ipairs(SP.QuestProgress()) do
         local text
-        if line.state == "done" then text = L("done")
-        elseif line.state == "active" then
-            -- the chain goes on with another quest: name it, so the first one does not look undone
-            local coming = line.step > 1 and SP.QuestTitle(line.next)
-            text = fmt(L("step %d of %d"), line.step, line.steps) .. (coming and (": " .. coming) or "")
+        -- the chain goes on with another quest: name it, so the first one does not look undone
+        local coming = line.step > 1 and SP.QuestTitle(line.next)
+        coming = coming and (": " .. coming) or ""
+        if line.optional then text = L("done") .. " · " .. fmt(L("optional: step %d of %d"), line.step, line.steps) .. coming
+        elseif line.state == "done" then text = L("done")
+        elseif line.state == "active" then text = fmt(L("step %d of %d"), line.step, line.steps) .. coming
         elseif line.state == "locked" then text = fmt(L("from level %d"), line.level)
         else text = L("open") end
         local spot = SP.GiverSpot(line.giver)
@@ -429,8 +430,8 @@ local function questsPage()
         row(title, detail, {
             icon = SP.SpellIcon(SP.Elements[line.slot].spell), color = stateColors[line.state] == palette.muted and palette.muted or palette.gold,
             detailColor = stateColors[line.state],
-            button = spot and line.state ~= "done" and L("Show on map") or nil,
-            action = spot and line.state ~= "done" and function()
+            button = spot and (line.state ~= "done" or line.optional) and L("Show on map") or nil,
+            action = spot and (line.state ~= "done" or line.optional) and function()
                 SP.ShowMap(title, { { map = spot.map, x = spot.x, y = spot.y, title = title, sub = place } })
             end or nil,
         })

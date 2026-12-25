@@ -15,6 +15,7 @@ SP.Translations.deDE = {
     ["Ankh"] = "Ankh", ["ready"] = "bereit",
     ["Weapon imbue"] = "Waffenverzauberung",
     ["done"] = "erledigt", ["in your quest log"] = "im Questlog", ["step %d of %d"] = "Schritt %d von %d",
+    ["optional: step %d of %d"] = "optional weiter: Schritt %d von %d",
     ["open"] = "offen", ["Show on map"] = "Auf Karte",
     ["Waypoint set: %s"] = "Wegpunkt gesetzt: %s", ["No location known"] = "Kein Ort bekannt",
     ["Quest giver: %s"] = "Questgeber: %s",
