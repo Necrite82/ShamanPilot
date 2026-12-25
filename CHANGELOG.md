@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 1.1.2
 
 - Waffe des Mahlstroms: Über dem Schwungtimer stehen fünf Felder für die Stapel, golden und blinkend, wenn Blitzschlag sofort wirkt. Darüber erscheinen als Symbole alle Zauber, die gerade keine Zauberzeit haben, zum Beispiel durch Schnelligkeit der Natur. Freizaubern erscheint als „gratis“. Die Zahl daneben ist die Restzeit in Sekunden; ein „+“ bei fünf Stapeln heißt, dass sie länger sein kann. Beides ist abschaltbar und lässt sich verschieben.
 - Takt der Totems: Der Balken ist größer und steht jetzt auch in der Totem-Liste. Er füllt sich, bis das Totem wieder wirkt, dann leuchtet das Symbol kurz auf (abschaltbar). Neu dabei ist Totem der Erdung. Gezählt wird ab dem Stellen, der Balken kann also leicht abweichen.

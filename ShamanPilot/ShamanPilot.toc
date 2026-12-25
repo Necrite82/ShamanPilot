@@ -4,7 +4,7 @@
 ## Notes-esES: Barra de tótems con temporizadores, conjuntos de tótems, imbuir arma, análisis de enemigos, misiones de tótems y plan de talentos para WoW Forever.
 ## Notes-esMX: Barra de tótems con temporizadores, conjuntos de tótems, imbuir arma, análisis de enemigos, misiones de tótems y plan de talentos para WoW Forever.
 ## Notes-deDE: Totem-Leiste mit Timern, Totem-Sets, Warnungen, Radar, beste Ausrüstung, Totemquests und Talentplan für WoW Forever.
-## Version: 1.1.1
+## Version: 1.1.2
 ## Author: Necrite82
 ## IconTexture: Interface\AddOns\ShamanPilot\Media\ShamanPilot
 ## AddonCompartmentFunc: ShamanPilot_Toggle
