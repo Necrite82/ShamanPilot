@@ -832,6 +832,7 @@ local function extraSettings()
     })
     section(L("Maelstrom Weapon and instant spells"), L("Right above the swing timer. Read from cast time and mana cost, because WoW hides your buffs in a fight."))
     settingToggle("maelstrom", "Show the stacks of Maelstrom Weapon", "Five boxes, gold when Lightning Bolt is instant. Needs the talent.")
+    settingToggle("maelstromBlink", "Blink with five stacks", "The boxes blink until you use Lightning Bolt or the stacks run out.")
     settingToggle("procs", "Show spells that are instant right now", "Maelstrom Weapon, Nature's Swiftness and anything else that takes away the cast time. Clearcasting shows as free.")
     row(L("Look at the instant spells"), L("Shows it for twelve seconds. You can drag it to where you want it meanwhile."), {
         button = L("Show"), action = function() SP.PreviewProcs() end,

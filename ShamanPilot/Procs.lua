@@ -193,8 +193,17 @@ local function writeTime(text, left, open)
     text:SetTextColor(color[1], color[2], color[3])
 end
 
+-- the boxes blink as long as all five stacks are there
+local function blink(on)
+    if on == frame.blinking then return end
+    frame.blinking = on
+    frame.shine:SetShown(on)
+    if on then frame.blink:Play() else frame.blink:Stop() end
+end
+
 local function paint(stacks, spells, free, left, open, freeLeft)
     frame.track:SetShown(stacks ~= nil)
+    blink(stacks == STEP and SP.db.maelstromBlink)
     writeTime(frame.time, stacks and stacks > 0 and left or nil, open)
     if stacks then
         local color = stacks >= STEP and GOLD or BLUE
@@ -335,6 +344,22 @@ function SP.CreateProcs()
         part:SetPoint("LEFT", 1 + (index - 1) * (size + 2), 0)
         frame.parts[index] = part
     end
+    -- a bright edge around the boxes and light on them, fading in and out
+    frame.shine = CreateFrame("Frame", nil, frame.track)
+    frame.shine:SetPoint("TOPLEFT", -2, 2)
+    frame.shine:SetPoint("BOTTOMRIGHT", 2, -2)
+    local light = frame.shine:CreateTexture(nil, "OVERLAY")
+    light:SetAllPoints()
+    light:SetColorTexture(1, .95, .7, .8)
+    light:SetBlendMode("ADD")
+    frame.shine:Hide()
+    frame.blinking = false
+    frame.blink = frame.shine:CreateAnimationGroup()
+    frame.blink:SetLooping("BOUNCE")
+    local fade = frame.blink:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0)
+    fade:SetDuration(.35)
     -- one more than the spells, for Clearcasting
     for index = 1, #CASTS + 1 do frame.icons[index] = procIcon() end
     frame:Hide()

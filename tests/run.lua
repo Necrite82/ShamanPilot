@@ -1691,6 +1691,13 @@ do
     look()
     now = now + 12
     look()
+    check(procs.shine.shown and procs.blinking, "five stacks: the boxes blink")
+    SP.db.maelstromBlink = false
+    look()
+    check(not procs.shine.shown and procs.track.shown, "the blinking can be off")
+    SP.db.maelstromBlink = true
+    look()
+    check(procs.shine.shown, "and on again")
     check(procs.time.text == "18+" and procs.icons[1].time.text == "18+", "five stacks: at least this long, got " .. tostring(procs.time.text))
     now = now + 20
     look()
@@ -1698,6 +1705,7 @@ do
     stacks = 1
     look()
     check(procs.time.text == "30" and not procs.icons[1].shown, "used and a new stack at once: starts over")
+    check(not procs.shine.shown and not procs.blinking, "used: no more blinking")
     stacks = 0
     look()
     check(procs.time.text == "", "gone: no number")
