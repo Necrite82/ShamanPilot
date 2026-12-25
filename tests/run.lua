@@ -1607,6 +1607,101 @@ do
     SP.ResetTotems()
 end
 
+-- Maelstrom Weapon and instant spells: read from cast time and mana cost in a fight
+do
+    local real = { C_Spell.GetSpellInfo, C_Spell.GetSpellPowerCost, C_UnitAuras.GetPlayerAuraBySpellID, C_Secrets.ShouldSpellAuraBeSecret, SP.BestSpell, SP.Knows, SP.SpellCooling, C_SpellActivationOverlay }
+    local ids = { ["Lightning Bolt"] = 403, ["Healing Wave"] = 331, ["Chain Lightning"] = 421, ["Earth Shock"] = 8042 }
+    local base = { [403] = { 2000, 50 }, [331] = { 2500, 80 }, [421] = { 1500, 120 }, [8042] = { 0, 60 } }
+    local talents = { [408498] = true, [16164] = true }
+    local stacks, haste, swift, clear, cooling, listed, blocked = 0, 1, false, false, {}, true, false
+    SP.BestSpell = function(name) return ids[name] end
+    SP.Knows = function(id) return talents[id] == true end
+    SP.SpellCooling = function(id) return cooling[id] == true end
+    C_Spell.GetSpellInfo = function(id)
+        if blocked then return nil end
+        local cast = base[id][1] * haste
+        if id == 403 then cast = cast * (1 - .2 * stacks) end
+        if swift then cast = 0 end
+        return { castTime = math.floor(cast + .5) }
+    end
+    C_Spell.GetSpellPowerCost = function(id)
+        if blocked then return nil end
+        local cost = base[id][2]
+        if id == 403 then cost = cost * (1 - .2 * stacks) end
+        if clear and id ~= 331 then cost = 0 end
+        cost = math.floor(cost + .5)
+        if cost == 0 and not listed then return nil end
+        return { { type = 0, cost = cost } }
+    end
+    local secret = false
+    C_Secrets.ShouldSpellAuraBeSecret = function() return secret end
+    C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+        if secret then error("Auras cannot be accessed") end
+        if id == 408505 and stacks > 0 then return { applications = stacks } end
+    end
+    local function look() ShamanPilotProcWatch.scripts.OnUpdate(ShamanPilotProcWatch, .2) end
+    local procs = ShamanPilotProcs
+
+    combat = false
+    look()
+    check(not procs.shown, "no stacks out of a fight: nothing to see")
+    stacks = 2
+    check(SP.MaelstromStacks() == 2, "out of a fight the buff itself counts")
+    -- in the fight only price and cast time are left; the price learned with two stacks holds
+    combat, secret = true, true
+    for _, count in ipairs({ 2, 3, 1, 4, 0, 5 }) do
+        stacks = count
+        check(SP.MaelstromStacks() == count, count .. " stacks from the price, got " .. tostring(SP.MaelstromStacks()))
+    end
+    look()
+    check(procs.shown and procs.track.shown and procs.icons[1].shown and procs.icons[1].spell == 403 and not procs.icons[2].shown, "five stacks: Lightning Bolt lights up")
+    listed = false
+    check(SP.MaelstromStacks() == 5, "a free spell without a price is five stacks too")
+    stacks, haste = 3, .7
+    check(SP.MaelstromStacks() == 3, "haste does not disturb the count")
+    look()
+    check(procs.shown and procs.track.shown and not procs.icons[1].shown, "three stacks: boxes, no icon")
+    haste, clear = 1, true
+    check(SP.MaelstromStacks() == 3 and SP.IsClearcasting(), "Clearcasting: the cast time counts the stacks")
+    look()
+    check(procs.icons[1].shown and procs.icons[1].spell == 16246 and procs.icons[1].text.text == "gratis", "Clearcasting shows as free")
+    clear, listed, swift, stacks = false, true, true, 2
+    check(SP.MaelstromStacks() == 2, "Nature's Swiftness is no stack")
+    check(#SP.InstantSpells() == 3, "Nature's Swiftness: every spell with a cast time")
+    cooling[421] = true
+    check(#SP.InstantSpells() == 2, "not the one on cooldown")
+    cooling[421], swift, stacks = nil, false, 0
+    look()
+    check(procs.shown and procs.track.shown and not procs.icons[1].shown, "in a fight the empty boxes stay")
+    -- the client gives nothing at all: no guess, only its own signal
+    blocked = true
+    look()
+    check(SP.MaelstromStacks() == nil and not procs.shown, "nothing readable, nothing shown")
+    C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return id == 403 end }
+    look()
+    check(procs.shown and not procs.track.shown and procs.icons[1].spell == 403, "the client's own signal still counts")
+    C_SpellActivationOverlay, blocked = nil, false
+    talents[408498] = nil
+    check(SP.MaelstromStacks() == nil, "no boxes without the talent")
+    talents[408498] = true
+    stacks = 5
+    SP.db.maelstrom, SP.db.procs = false, false
+    look()
+    check(not procs.shown, "both off: nothing")
+    SP.PreviewProcs()
+    check(not procs.shown, "no preview while it is off")
+    SP.db.maelstrom, SP.db.procs = true, true
+    SP.ProcDebug()
+    combat, secret, stacks = false, false, 0
+    SP.PreviewProcs()
+    check(procs.shown, "preview")
+    now = now + 13
+    look()
+    check(not procs.shown, "preview ends")
+    C_Spell.GetSpellInfo, C_Spell.GetSpellPowerCost, C_UnitAuras.GetPlayerAuraBySpellID, C_Secrets.ShouldSpellAuraBeSecret, SP.BestSpell, SP.Knows, SP.SpellCooling, C_SpellActivationOverlay = real[1], real[2], real[3], real[4], real[5], real[6], real[7], real[8]
+    SP.OpenWindow("settings")
+end
+
 -- The set chosen in combat: "Drop all" has the new totems ready as a sequence, and Riptide is a talent
 check(ShamanPilotBarDropAll:GetAttribute("turn1") and ShamanPilotBarDropAll:GetAttribute("turn1"):find("^/castsequence"), "a sequence for every set")
 check(SP.Entry("Riptide").talent and SP.Entry("Mana Tide Totem").ranks[1][1] == 16190 and SP.Entry("Fire Nova") and SP.Entry("Totemic Call"), "spells trainers and talents teach")

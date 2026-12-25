@@ -46,6 +46,7 @@ function SP.SettingsChanged()
     SP.RefreshScan()
     part("PlaceRadar")
     part("PlaceSwing")
+    part("PlaceProcs")
     SP.RefreshSetLabel()
     SP.RefreshBar()
     SP.RenderWindow()
@@ -65,6 +66,7 @@ local function slash(message)
         SP.TotemDebug()
         SP.ScanDebug()
         part("SwingDebug")
+        part("ProcDebug")
     elseif message == "help" then
         SP.Print(L("Commands: /shamanpilot (window), /shamanpilot bar, /shamanpilot lock, /shamanpilot settings"))
     else
@@ -85,7 +87,7 @@ local function initialize()
     SP.db.setBySpec = type(SP.db.setBySpec) == "table" and SP.db.setBySpec or {}
     SP.RebuildSets()
     SP.db.totemDurations = type(SP.db.totemDurations) == "table" and SP.db.totemDurations or {}
-    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "pulseFlash", "groupRange", "radar", "milestones", "swing", "swingBolt", "swingSpells" }) do
+    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "pulseFlash", "groupRange", "radar", "milestones", "maelstrom", "procs", "swing", "swingBolt", "swingSpells" }) do
         if type(SP.db[key]) ~= "boolean" then SP.db[key] = true end
     end
     SP.db.lockBar = SP.db.lockBar == true
@@ -99,6 +101,7 @@ local function initialize()
     part("CreateRadar")
     part("CreateBalance")
     part("CreateSwing")
+    part("CreateProcs")
     part("HookMaxDps")
     SP.CreateWindow()
     SP.RefreshSetLabel()

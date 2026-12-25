@@ -35,6 +35,7 @@ WeaponBar.lua
 Radar.lua
 Balance.lua
 Swing.lua
+Procs.lua
 Gear.lua
 MapView.lua
 Window.lua

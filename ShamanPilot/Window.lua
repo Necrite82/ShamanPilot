@@ -714,7 +714,9 @@ local function generalSettings()
             SP.db.radarPosition, SP.db.balancePosition = nil, nil
             if SP.PlaceRadar then SP.PlaceRadar() SP.PlaceBalance() end
             SP.db.swingPosition = nil
+            SP.db.procPosition = nil
             if SP.PlaceSwing then SP.PlaceSwing() end
+            if SP.PlaceProcs then SP.PlaceProcs() end
             SP.db.weaponPosition = nil
             SP.PlaceWeaponBar()
             U.window:ClearAllPoints()
@@ -808,7 +810,7 @@ local function nextSize(key, position)
 end
 
 local function extraSettings()
-    if not SP.CreateRadar or not SP.CreateSwing then
+    if not SP.CreateRadar or not SP.CreateSwing or not SP.CreateProcs then
         section(L("Restart WoW once"), L("This update brings new files. WoW only reads them when it starts, a reload is not enough."))
         return
     end
@@ -823,9 +825,16 @@ local function extraSettings()
         button = L("Change"), action = function()
             nextSize("swingScale", "swingPosition")
             SP.PlaceSwing()
+            SP.PlaceProcs()
             SP.PreviewSwing()
             SP.RenderWindow()
         end,
+    })
+    section(L("Maelstrom Weapon and instant spells"), L("Right above the swing timer. Read from cast time and mana cost, because WoW hides your buffs in a fight."))
+    settingToggle("maelstrom", "Show the stacks of Maelstrom Weapon", "Five boxes, gold when Lightning Bolt is instant. Needs the talent.")
+    settingToggle("procs", "Show spells that are instant right now", "Maelstrom Weapon, Nature's Swiftness and anything else that takes away the cast time. Clearcasting shows as free.")
+    row(L("Look at the instant spells"), L("Shows it for twelve seconds. You can drag it to where you want it meanwhile."), {
+        button = L("Show"), action = function() SP.PreviewProcs() end,
     })
     section(L("Totem radar"), L("Open world only: in dungeons, raids and battlegrounds WoW gives addons no positions."))
     settingToggle("radar", "Show the totem radar", "While a totem stands: your totems with their range, and your group as dots.")
