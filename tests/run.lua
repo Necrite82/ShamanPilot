@@ -1510,4 +1510,21 @@ end
 check(SP.L("Totems") == "Totems" and SP.L("Earth") == "Erde", "German still active")
 
 if failures > 0 then error(failures .. " checks failed") end
+-- using the game's world map from an addon taints it: no file of ours may touch it
+do
+    local files = 0
+    for entry in io.lines("ShamanPilot/ShamanPilot.toc") do
+        local file = entry:match("^([^#%s].-%.lua)%s*$")
+        if file then
+            file = "ShamanPilot/" .. file:gsub("\\", "/")
+            files = files + 1
+            for line in io.lines(file) do
+                local code = line:gsub("%-%-.*", "")
+                assert(not (code:find("WorldMapFrame", 1, true) or code:find("ToggleWorldMap", 1, true)
+                    or code:find("OpenWorldMap", 1, true)), file .. " uses the world map: " .. line)
+            end
+        end
+    end
+    assert(files > 5, "files read from the TOC")
+end
 print("PASS ShamanPilot tests")

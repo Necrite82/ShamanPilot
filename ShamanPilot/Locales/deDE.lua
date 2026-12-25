@@ -133,7 +133,7 @@ SP.Translations.deDE = {
     ["Shows what your target's spells mean for your totems."] = "Zeigt, was die Zauber deines Ziels für deine Totems bedeuten.",
     ["Nothing special, your set fits."] = "Nichts Besonderes, dein Set passt.",
     ["Drag corner to resize"] = "Ecke ziehen zum Skalieren", ["or drag the corner of the unlocked bar"] = "oder an der Ecke der entriegelten Leiste ziehen",
-    ["Click: set waypoint"] = "Klick: Wegpunkt setzen", ["Set waypoint"] = "Wegpunkt setzen", ["World map"] = "Weltkarte",
+    ["Click: set waypoint"] = "Klick: Wegpunkt setzen", ["Set waypoint"] = "Wegpunkt setzen",
     ["ShamanPilot cannot draw this map. The waypoint still works."] = "Diese Karte kann ShamanPilot nicht zeichnen. Der Wegpunkt funktioniert trotzdem.",
     ["Show fish oil and fish scales on the bar"] = "Fischöl und Fischschuppen in der Leiste zeigen",
     ["Only once you know Water Walking or Water Breathing."] = "Erst wenn du Wasserwandeln oder Wasseratmung kennst.",

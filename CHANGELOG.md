@@ -2,6 +2,7 @@
 
 ## 1.1.1
 
+- Kartenfenster: Der Knopf „Weltkarte“ ist weg. Er konnte dazu führen, dass WoW seine Weltkarte im Kampf mit „Aktion blockiert“ sperrt.
 - MaxDps: Totems, Waffenverzauberung und Schild auf den ShamanPilot-Leisten zählen für MaxDps als Aktionsknöpfe. MaxDps lässt sie aufleuchten und meldet nicht mehr „Spell not found on action bars“. Ein Totem, das nur in der Ausklappleiste liegt, leuchtet dort, sobald sie offen ist.
 
 ## 1.1.0
