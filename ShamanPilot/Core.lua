@@ -146,6 +146,7 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
             SP.ShieldCast(SP.Read(spell))
             SP.BuffCast(SP.Read(spell))
             part("ShockCast", spell)
+            part("ProcCast", spell)
             part("BillCast", spell)
         end
         return

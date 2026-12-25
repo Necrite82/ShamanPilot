@@ -1613,6 +1613,7 @@ do
     local ids = { ["Lightning Bolt"] = 403, ["Healing Wave"] = 331, ["Chain Lightning"] = 421, ["Earth Shock"] = 8042 }
     local base = { [403] = { 2000, 50 }, [331] = { 2500, 80 }, [421] = { 1500, 120 }, [8042] = { 0, 60 } }
     local talents = { [408498] = true, [16164] = true }
+    local ends
     local stacks, haste, swift, clear, cooling, listed, blocked = 0, 1, false, false, {}, true, false
     SP.BestSpell = function(name) return ids[name] end
     SP.Knows = function(id) return talents[id] == true end
@@ -1637,7 +1638,7 @@ do
     C_Secrets.ShouldSpellAuraBeSecret = function() return secret end
     C_UnitAuras.GetPlayerAuraBySpellID = function(id)
         if secret then error("Auras cannot be accessed") end
-        if id == 408505 and stacks > 0 then return { applications = stacks } end
+        if id == 408505 and stacks > 0 then return { applications = stacks, expirationTime = ends } end
     end
     local function look() ShamanPilotProcWatch.scripts.OnUpdate(ShamanPilotProcWatch, .2) end
     local procs = ShamanPilotProcs
@@ -1673,6 +1674,57 @@ do
     cooling[421], swift, stacks = nil, false, 0
     look()
     check(procs.shown and procs.track.shown and not procs.icons[1].shown, "in a fight the empty boxes stay")
+    -- the time left: 30 seconds from every new stack
+    stacks = 1
+    look()
+    check(procs.time.text == "30", "a first stack: 30 seconds, got " .. tostring(procs.time.text))
+    now = now + 10
+    look()
+    check(procs.time.text == "20", "it runs down")
+    stacks = 2
+    look()
+    check(procs.time.text == "30", "a new stack starts it over")
+    now = now + 26
+    look()
+    check(procs.time.text == "4", "the last seconds")
+    stacks = 5
+    look()
+    now = now + 12
+    look()
+    check(procs.time.text == "18+" and procs.icons[1].time.text == "18+", "five stacks: at least this long, got " .. tostring(procs.time.text))
+    now = now + 20
+    look()
+    check(procs.time.text == "" and procs.icons[1].shown, "still there after 30 seconds: no number rather than a wrong one")
+    stacks = 1
+    look()
+    check(procs.time.text == "30" and not procs.icons[1].shown, "used and a new stack at once: starts over")
+    stacks = 0
+    look()
+    check(procs.time.text == "", "gone: no number")
+    -- Clearcasting lasts 15 seconds; a new one right after a shock starts over
+    clear = true
+    look()
+    now = now + 6
+    look()
+    check(procs.icons[1].spell == 16246 and procs.icons[1].time.text == "9", "Clearcasting: nine seconds left, got " .. tostring(procs.icons[1].time.text))
+    SP.ProcCast(331)
+    look()
+    check(procs.icons[1].time.text == "9", "a heal does not use it up")
+    SP.ProcCast(8042)
+    look()
+    check(procs.icons[1].time.text == "15", "a new one after a shock")
+    clear = false
+    look()
+    -- out of a fight the client tells the time, and the fight goes on from there
+    combat, secret, stacks, ends = false, false, 5, now + 22
+    look()
+    check(procs.time.text == "22", "read from the buff: exact, no plus")
+    combat, secret = true, true
+    now = now + 2
+    look()
+    check(procs.time.text == "20+", "the fight goes on from there")
+    stacks = 0
+    look()
     -- the client gives nothing at all: no guess, only its own signal
     blocked = true
     look()

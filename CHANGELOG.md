@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht
 
-- Waffe des Mahlstroms: Über dem Schwungtimer stehen fünf Felder für die Stapel, golden, wenn Blitzschlag sofort wirkt. Darüber erscheinen als Symbole alle Zauber, die gerade keine Zauberzeit haben, zum Beispiel durch Schnelligkeit der Natur. Freizaubern erscheint als „gratis“. Beides ist abschaltbar und lässt sich verschieben.
+- Waffe des Mahlstroms: Über dem Schwungtimer stehen fünf Felder für die Stapel, golden, wenn Blitzschlag sofort wirkt. Darüber erscheinen als Symbole alle Zauber, die gerade keine Zauberzeit haben, zum Beispiel durch Schnelligkeit der Natur. Freizaubern erscheint als „gratis“. Die Zahl daneben ist die Restzeit in Sekunden; ein „+“ bei fünf Stapeln heißt, dass sie länger sein kann. Beides ist abschaltbar und lässt sich verschieben.
 - Takt der Totems: Der Balken ist größer und steht jetzt auch in der Totem-Liste. Er füllt sich, bis das Totem wieder wirkt, dann leuchtet das Symbol kurz auf (abschaltbar). Neu dabei ist Totem der Erdung. Gezählt wird ab dem Stellen, der Balken kann also leicht abweichen.
 - Totemquests: Nach der ersten Quest einer Kette nennt die Zeile die nächste Quest, und „Auf Karte“ zeigt deren Questgeber statt den der ersten Quest. Bisher sah zum Beispiel „Ruf der Luft“ nach der Abgabe in Donnerfels noch unerledigt aus. Das gilt für alle Ketten, Völker und Fraktionen.
 - Totemquests: Sobald du das Totem eines Elements hast, gilt seine Kette als erledigt. Weitere Quests der Kette stehen dort als „optional weiter“. Erkannt wird das an der Quest, die das Totem als Belohnung gibt, oder am Totem in Taschen oder Bank. Beispiel: „Ruf der Luft“ gibt das Lufttotem schon mit der ersten Quest, „Elementare Hilfe“ und die Quests danach sind optional.

@@ -282,6 +282,7 @@ SP.Translations.deDE = {
     ["Five boxes, gold when Lightning Bolt is instant. Needs the talent."] = "Fünf Felder, golden, wenn Blitzschlag sofort wirkt. Braucht das Talent.",
     ["Show spells that are instant right now"] = "Zauber anzeigen, die gerade sofort wirken",
     ["Maelstrom Weapon, Nature's Swiftness and anything else that takes away the cast time. Clearcasting shows as free."] = "Waffe des Mahlstroms, Schnelligkeit der Natur und alles andere, was die Zauberzeit aufhebt. Freizaubern erscheint als gratis.",
+    ["Number: seconds left. \"+\" with five stacks: maybe longer, a further stack starts the time over unseen."] = "Zahl: Restzeit in Sekunden. „+“ bei fünf Stapeln: vielleicht länger, ein weiterer Stapel startet die Zeit unbemerkt neu.",
     ["Look at the instant spells"] = "Sofortzauber ansehen",
     ["free"] = "gratis",
     ["Flash on every beat"] = "Bei jedem Takt aufleuchten",

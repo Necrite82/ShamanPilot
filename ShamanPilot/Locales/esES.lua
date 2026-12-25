@@ -368,6 +368,7 @@ SP.Translations[locale] = {
     ["Five boxes, gold when Lightning Bolt is instant. Needs the talent."] = "Cinco casillas, doradas cuando Descarga de relámpagos es instantánea. Necesita el talento.",
     ["Show spells that are instant right now"] = "Mostrar los hechizos que ahora son instantáneos",
     ["Maelstrom Weapon, Nature's Swiftness and anything else that takes away the cast time. Clearcasting shows as free."] = "Arma vorágine, Presteza de la naturaleza y todo lo que quite el tiempo de lanzamiento. Lanzamiento libre aparece como gratis.",
+    ["Number: seconds left. \"+\" with five stacks: maybe longer, a further stack starts the time over unseen."] = "Número: segundos restantes. «+» con cinco acumulaciones: quizá más, otra acumulación reinicia el tiempo sin que se vea.",
     ["Look at the instant spells"] = "Ver los hechizos instantáneos",
     ["free"] = "gratis",
     ["Flash on every beat"] = "Destello en cada pulso",

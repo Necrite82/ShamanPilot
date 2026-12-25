@@ -9,8 +9,10 @@ local WIDTH, STEP, ICON = 204, 5, 28
 local TALENT, MAELSTROM = 408498, 408505
 local SHARE = .2 -- off cast time and mana of Lightning Bolt per stack, on every talent rank (client data)
 local CLEAR_TALENT, CLEARCASTING = 16164, 16246
+local MAELSTROM_LASTS, CLEAR_LASTS = 30, 15 -- seconds, client data
 local BOLT, HEAL = "Lightning Bolt", "Healing Wave"
 local CASTS = { BOLT, "Chain Lightning", "Lesser Healing Wave", HEAL, "Chain Heal" }
+local RED = { 1, .4, .3 }
 local BLUE, GOLD, EMPTY = { .3, .6, 1 }, { 1, .82, .3 }, { .13, .16, .21 }
 local frame, previewUntil
 -- what Lightning Bolt costs and takes without a stack, per rank
@@ -46,18 +48,68 @@ function SP.IsInstant(id)
     return Call(C_SpellActivationOverlay and C_SpellActivationOverlay.IsSpellOverlayed, id) == true
 end
 
-local function auraStacks()
+-- the buff itself: false when you don't have it, nil when the client hides it
+local function readAura(id)
     local check = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
     if check then
-        if Call(check, MAELSTROM) ~= false then return end
+        if Call(check, id) ~= false then return end
     elseif SP.InCombat() then
         return
     end
     local api = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
     if not api then return end
-    local aura = Call(api, MAELSTROM)
-    if type(aura) ~= "table" then return 0 end
-    return math.min(STEP, math.max(1, Number(aura.applications) or 1))
+    local aura = Call(api, id)
+    return type(aura) == "table" and aura or false
+end
+
+local function auraStacks()
+    local aura = readAura(MAELSTROM)
+    if aura == nil then return end
+    return aura and math.min(STEP, math.max(1, Number(aura.applications) or 1)) or 0
+end
+
+-- How long a buff still runs. In a fight the clock starts when "state" changes:
+-- a new stack starts the time over. Nothing for one that was already up when
+-- the clock began, or that outlives it.
+local clocks = {}
+local function timeLeft(id, state, lasts)
+    local clock = clocks[id] or {}
+    clocks[id] = clock
+    if state == nil then return end
+    local aura = state ~= 0 and readAura(id) or nil
+    local ends = aura and Number(aura.expirationTime)
+    if state == 0 then
+        clock.ends = nil
+    elseif ends and ends > 0 then
+        clock.ends = ends
+    elseif clock.state ~= nil and clock.state ~= state then
+        clock.ends = SP.Now() + lasts
+    end
+    clock.state = state
+    local left = clock.ends and clock.ends - SP.Now()
+    if left and left > 0 then return left, ends ~= nil and ends > 0 end
+end
+
+-- Seconds left on Maelstrom Weapon. With all five stacks a further one starts
+-- the time over without a trace: then it is at least this long.
+function SP.MaelstromLeft(stacks)
+    local left, exact = timeLeft(MAELSTROM, stacks, MAELSTROM_LASTS)
+    return left, left ~= nil and stacks >= STEP and not exact
+end
+
+-- A damage spell uses Clearcasting up: if it is still there afterwards, it is a new one.
+local usesClear
+function SP.ProcCast(id)
+    id = Number(id)
+    if not usesClear then
+        usesClear = {}
+        for _, name in ipairs({ BOLT, "Chain Lightning", "Earth Shock", "Flame Shock", "Frost Shock" }) do
+            local entry = SP.Entry(name)
+            for _, rank in ipairs(entry and entry.ranks or {}) do usesClear[rank[1]] = true end
+        end
+    end
+    local clock = clocks[CLEARCASTING]
+    if clock and id and usesClear[id] then clock.state = 0 end
 end
 
 local function fromShare(now, plain)
@@ -134,8 +186,16 @@ function SP.ProcDebug()
         tostring(seen.cast), tostring(seen.cost), tostring(seen.stacks), tostring(seen.instant)))
 end
 
-local function paint(stacks, spells, free)
+-- "12", or "12+" when it may be longer; red for the last five seconds
+local function writeTime(text, left, open)
+    text:SetText(left and math.ceil(left) .. (open and "+" or "") or "")
+    local color = left and left <= 5 and not open and RED or { 1, 1, 1 }
+    text:SetTextColor(color[1], color[2], color[3])
+end
+
+local function paint(stacks, spells, free, left, open, freeLeft)
     frame.track:SetShown(stacks ~= nil)
+    writeTime(frame.time, stacks and stacks > 0 and left or nil, open)
     if stacks then
         local color = stacks >= STEP and GOLD or BLUE
         for index, part in ipairs(frame.parts) do
@@ -152,6 +212,8 @@ local function paint(stacks, spells, free)
             shown = shown + 1
             if icon.spell ~= id then icon.spell = id icon.art:SetTexture(SP.SpellIcon(id)) end
             icon.text:SetText(id == CLEARCASTING and L("free") or "")
+            local maelstrom = stacks == STEP and id == SP.BestSpell(BOLT)
+            writeTime(icon.time, id == CLEARCASTING and freeLeft or maelstrom and left or nil, maelstrom and open)
             icon.glow:SetAlpha(.22 + .16 * math.sin(SP.Now() * 6))
         end
     end
@@ -169,16 +231,19 @@ function SP.RefreshProcs()
         frame:Show()
         local bolt = SP.Entry(BOLT).ranks[1][1]
         local step = math.floor(SP.Now()) % (STEP + 1)
-        paint(SP.db.maelstrom and step or nil, SP.db.procs and step == STEP and { bolt } or {}, false)
+        paint(SP.db.maelstrom and step or nil, SP.db.procs and step == STEP and { bolt } or {}, false, 30 - SP.Now() % 1, false)
         return
     end
-    local stacks = SP.db.maelstrom and SP.MaelstromStacks() or nil
+    local stacks = SP.MaelstromStacks()
+    local left, open = SP.MaelstromLeft(stacks)
     local spells = SP.db.procs and SP.InstantSpells() or {}
     local free = SP.db.procs and SP.IsClearcasting() or false
+    local freeLeft = timeLeft(CLEARCASTING, free and 1 or 0, CLEAR_LASTS)
     note(stacks, #spells)
+    if not SP.db.maelstrom then stacks = nil end
     -- an empty row only matters in a fight
     if stacks == 0 and not SP.InCombat() then stacks = nil end
-    frame:SetShown(paint(stacks, spells, free) > 0 or stacks ~= nil)
+    frame:SetShown(paint(stacks, spells, free, left, open, freeLeft) > 0 or stacks ~= nil)
 end
 
 function SP.PreviewProcs()
@@ -226,6 +291,9 @@ local function procIcon()
     icon.text = icon:CreateFontString(nil, "OVERLAY")
     icon.text:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
     icon.text:SetPoint("BOTTOM", 0, 2)
+    icon.time = icon:CreateFontString(nil, "OVERLAY")
+    icon.time:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    icon.time:SetPoint("TOP", 0, -2)
     icon:Hide()
     return icon
 end
@@ -246,6 +314,7 @@ function SP.CreateProcs()
         SP.TooltipAt(self, "ANCHOR_TOP")
         GameTooltip:SetText(L("Maelstrom Weapon and instant spells"))
         GameTooltip:AddLine(L("Five boxes: stacks of Maelstrom Weapon. Icons: spells you can cast at once right now."), .8, .83, .86, true)
+        GameTooltip:AddLine(L("Number: seconds left. \"+\" with five stacks: maybe longer, a further stack starts the time over unseen."), .8, .83, .86, true)
         GameTooltip:Show()
     end)
     frame:SetScript("OnLeave", GameTooltip_Hide)
@@ -255,6 +324,9 @@ function SP.CreateProcs()
     local back = frame.track:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints()
     back:SetColorTexture(.04, .05, .07, .9)
+    frame.time = frame.track:CreateFontString(nil, "OVERLAY")
+    frame.time:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    frame.time:SetPoint("LEFT", frame.track, "RIGHT", 4, 0)
     frame.parts, frame.icons = {}, {}
     local size = (WIDTH - 2 - (STEP - 1) * 2) / STEP
     for index = 1, STEP do
