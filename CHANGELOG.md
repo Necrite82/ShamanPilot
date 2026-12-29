@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+- Weg zu Tier 0,5 und Tier 1 im Reiter „Ausrüstung“: alle Quests in Reihenfolge mit Questgeber auf der Karte, benötigte Gegenstände mit deinem Bestand, Berufe und Rezepte, Fundorte und Goldkosten. Die Materialliste fasst zusammen, was noch fehlt. Bei Tier 1 stehen für jedes Teil der Raidboss, die Dungeonquest und die herstellbare Alternative.
+- Totemischer Ruf (ab Stufe 22): Ein eigener Knopf holt deine stehenden Totems zu dir, in der einzelnen Totem-Leiste und in der Totem-Liste. Während der Abklingzeit ist er in der Totem-Leiste grau. Er erscheint, sobald du den Zauber gelernt hast, ist abschaltbar und hat eine Tastenbelegung.
+- Ruf der Geister (ab Stufe 40): drittes Set mit eigenen vier Totems, genau wie beim Ruf der Urahnen. Knopf in der Totem-Leiste (Rechtsklick wählt die Totems), eigene Leiste oder aus. Der Knopf erscheint, sobald du den Ruf gelernt hast, die Totems kannst du vorher schon wählen.
+- Kommen mit einem Patch weitere Rufe dazu, übernimmt ShamanPilot sie aus Blizzards Totem-Leiste.
+- Tastenbelegung für Ruf der Urahnen und Ruf der Geister.
+- Der Knopf „Totemruf“ heißt jetzt „Rückruf“, damit man ihn nicht mit dem Totemischen Ruf verwechselt.
+- Behoben: Nach einem Reload mitten im Kampf fehlte die Totem-Bilanz dieses Kampfes.
+- Nach dem Update WoW einmal ganz neu starten, ein Reload reicht nicht.
+
 ## 1.1.2
 
 - Waffe des Mahlstroms: Über dem Schwungtimer stehen fünf Felder für die Stapel, golden und blinkend, wenn Blitzschlag sofort wirkt. Darüber erscheinen als Symbole alle Zauber, die gerade keine Zauberzeit haben, zum Beispiel durch Schnelligkeit der Natur. Freizaubern erscheint als „gratis“. Die Zahl daneben ist die Restzeit in Sekunden; ein „+“ bei fünf Stapeln heißt, dass sie länger sein kann. Beides ist abschaltbar und lässt sich verschieben.

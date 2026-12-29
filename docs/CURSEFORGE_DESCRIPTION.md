@@ -16,7 +16,8 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 - **One button per element** with the running timer. A click drops the totem of your set, always in the highest rank you know.
 - **All totems at hand:** hover or right-click an element and its totems fold out, so you can drop another one than the set says. A right click in there only picks the totem, without dropping it.
 - **Drop all & recall:** from level 20 one click drops all four with Call of the Elements. Before that, one totem per click.
-- **Call of the Ancestors** with its own four totems: a second button in the bar or a bar of its own.
+- **Call of the Ancestors and Call of the Spirits** with their own four totems each: a button in the bar or a bar of its own.
+- **Totemic Call:** from level 22 a button brings your standing totems to you.
 - **Out of range?** The button turns red when you leave a totem's range.
 - **Your layout:** horizontal or vertical, fold-outs in any direction, freely movable and scalable, key bindings included. Blizzard's totem bar can be hidden.
 
@@ -44,6 +45,11 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 - **From simulated fights:** whole outfits fight in WoWSims Forever, so hit caps, set bonuses and effects count. You see in percent what the alternatives cost you.
 - **Where to get it:** drop, quest, vendor, reputation or profession. Items only a profession can use appear only when you have it.
 
+### The way to Tier 0.5 and Tier 1
+- **Every quest in order** with its quest giver on the map, what it wants and what you already have.
+- **Material list:** what is still missing, with professions, recipes, places and gold.
+- **Tier 1:** raid boss, dungeon quest and the crafted alternative for each piece.
+
 ### Enemies & bosses
 - **Enemy scan:** target an enemy and see what its spells mean for your totems, for example fear and Tremor Totem. One click turns it into a set.
 - **Boss journal:** dungeons and raids with their bosses and the fitting totems.
@@ -64,6 +70,7 @@ Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub accou
 | `/shamanpilot` or `/spilot` | Open or close ShamanPilot |
 | `/shamanpilot bar` | Show or hide the totem bar |
 | `/shamanpilot lock` | Lock or unlock the bars |
+| `/shamanpilot tier` | Open the way to Tier 0.5 and Tier 1 |
 | `/shamanpilot settings` | Open the settings |
 
 ## 📦 Requirements
@@ -101,8 +108,9 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 ### Totem-Leiste
 - **Ein Knopf pro Element** mit laufendem Timer. Ein Klick legt das Totem aus deinem Set, immer im höchsten Rang, den du kennst.
 - **Alle Totems griffbereit:** Beim Drüberfahren oder per Rechtsklick klappen alle Totems des Elements auf. So legst du auch mal ein anderes als im Set. Ein Rechtsklick darin wählt das Totem nur aus, ohne es zu legen.
-- **Alle legen & Totemruf:** Ab Stufe 20 legt ein Klick alle vier über den Ruf der Elemente. Vorher ein Totem pro Klick.
-- **Ruf der Urahnen** mit eigenen vier Totems: als zweiter Knopf in der Leiste oder als eigene Leiste.
+- **Alle legen & Rückruf:** Ab Stufe 20 legt ein Klick alle vier über den Ruf der Elemente. Vorher ein Totem pro Klick.
+- **Ruf der Urahnen und Ruf der Geister** mit je eigenen vier Totems: als Knopf in der Leiste oder als eigene Leiste.
+- **Totemischer Ruf:** Ab Stufe 22 holt ein Knopf deine stehenden Totems zu dir.
 - **Außer Reichweite?** Der Knopf wird rot, wenn du die Reichweite eines Totems verlässt.
 - **Deine Anordnung:** horizontal oder vertikal, Aufklappen in jede Richtung, frei verschiebbar und skalierbar, mit Tastenbelegung. Blizzards Totem-Leiste lässt sich ausblenden.
 
@@ -130,6 +138,11 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 - **Aus simulierten Kämpfen:** Ganze Ausrüstungen kämpfen in WoWSims Forever, deshalb zählen Trefferobergrenze, Set-Boni und Effekte. In Prozent siehst du, was dich die Alternativen kosten.
 - **Woher es kommt:** Beute, Quest, Händler, Ruf oder Beruf. Items, die nur ein Beruf nutzen kann, erscheinen nur, wenn du ihn hast.
 
+### Weg zu Tier 0,5 und Tier 1
+- **Alle Quests in Reihenfolge** mit Questgeber auf der Karte, was sie verlangen und was du schon hast.
+- **Materialliste:** was noch fehlt, mit Berufen, Rezepten, Fundorten und Goldkosten.
+- **Tier 1:** für jedes Teil der Raidboss, die Dungeonquest und die herstellbare Alternative.
+
 ### Gegner & Bosse
 - **Gegner-Scan:** Nimm einen Gegner ins Ziel und sieh, was seine Zauber für deine Totems bedeuten, etwa Furcht und Totem des Erdstoßes. Ein Klick macht daraus ein Set.
 - **Boss-Journal:** Dungeons und Schlachtzüge mit ihren Bossen und den passenden Totems.
@@ -150,6 +163,7 @@ Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum �
 | `/shamanpilot` oder `/spilot` | ShamanPilot öffnen oder schließen |
 | `/shamanpilot bar` | Totem-Leiste ein- oder ausblenden |
 | `/shamanpilot lock` | Leisten fixieren oder lösen |
+| `/shamanpilot tier` | Weg zu Tier 0,5 und Tier 1 öffnen |
 | `/shamanpilot settings` | Einstellungen öffnen |
 
 ## 📦 Voraussetzungen

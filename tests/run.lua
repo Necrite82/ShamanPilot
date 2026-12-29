@@ -138,8 +138,9 @@ function SetMultiCastSpell(action, id) multicast = multicast or {} multicast[act
 function GetNumTrainerServices() return #trainer end
 function GetTrainerServiceInfo(i) return trainer[i][1], "available", nil, 1, trainer[i][2] end -- as in Blizzard_TrainerUI
 function GetTrainerServiceCost(i) return trainer[i][3] end
--- two pages: Call of the Elements and Call of the Ancestors; the id is the page's offset plus the totem slot
-for i = 1, 8 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = (i > 4 and 4 or 0) + ({ 2, 1, 3, 4 })[(i - 1) % 4 + 1] end
+-- a page per call, and one more call than the game has today; the id is the page's offset plus the totem slot
+TOTEM_MULTI_CAST_SUMMON_SPELLS = { 66842, 66843, 66844, 999004 }
+for i = 1, 16 do local b = CreateFrame("Button", "MultiCastActionButton" .. i) b.id = math.floor((i - 1) / 4) * 4 + ({ 2, 1, 3, 4 })[(i - 1) % 4 + 1] end
 MultiCastActionBarFrame = CreateFrame("Frame", nil, UIParent)
 function methods:SetParent(parent) self.parent = parent end
 function methods:GetParent() return self.parent end
@@ -662,7 +663,7 @@ local function headerTab(label)
     end
 end
 local callName = "Spell" .. SP.CALL_OF_THE_ANCESTORS
-check(SP.CallMode() == "button" and ShamanPilotBarCall2.shown and not ShamanPilotCallBar.shown, "one bar: the second call is a button in it")
+check(SP.CallMode(SP.Calls[2]) == "button" and ShamanPilotBarCall2.shown and not ShamanPilotCallBar.shown, "one bar: the second call is a button in it")
 SP.db.sets.ancestors = { [2] = "Earthbind Totem", [1] = "Searing Totem" }
 SP.SettingsChanged()
 local secondCall = ShamanPilotBarCall2
@@ -725,6 +726,98 @@ SP.db.callMode = nil
 known[SP.CALL_OF_THE_ANCESTORS] = nil
 SP.SettingsChanged()
 ShamanPilotWindow:Hide()
+
+-- Call of the Spirits, and a call the game may get later: the same again, each with its own four totems
+check(#SP.Calls == 4 and SP.Calls[4].spell == 999004, "a new call in Blizzard's list is picked up")
+for page = 3, 4 do
+    local call = SP.Calls[page]
+    local name, button = "Spell" .. call.spell, _G["ShamanPilotBarCall" .. page]
+    local own, slot2 = _G["ShamanPilotCall" .. page .. "Bar"], _G["ShamanPilotCall" .. page .. "Slot2"]
+    check(not button.shown and not own.shown, name .. " takes no room before it is learned")
+    known[SP.CALL_OF_THE_ANCESTORS], known[call.spell] = true, true
+    SP.db.sets[call.set] = { [2] = "Earthbind Totem", [1] = "Searing Totem" }
+    SP.db.sets.ancestors = { [2] = "Stoneclaw Totem" }
+    SP.SettingsChanged()
+    check(button.shown and button:GetAttribute("spell") == call.spell and button:GetAttribute("type2") == "pilot", name .. " is a button in the bar")
+    check(ShamanPilotBarCall2.shown and ShamanPilotBarCall2:GetAttribute("spell") == SP.CALL_OF_THE_ANCESTORS, "beside the second call")
+    local claws = multicast[132 + 4 + 2]
+    check(multicast[132 + (page - 1) * 4 + 2] == 2484 and claws ~= 2484 and multicast[132 + 2] == 8154, name .. " has a page of its own")
+    core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", call.spell)
+    check(SP.CalledTotem(2, page) == 2484 and SP.CalledTotem(2, 2) == claws, name .. " knows what it dropped")
+    combat = true
+    local realInfo = GetTotemInfo
+    GetTotemInfo = function() return nil end
+    check(SP.TotemState(2).spell == 2484, name .. " starts the clocks of its totems in combat")
+    GetTotemInfo = realInfo
+    combat = false
+    SP.ResetTotems()
+    click(button, "RightButton")
+    check(ShamanPilotWindow.shown and windowRow(name) and headerTab(name), name .. " has a page to choose its totems")
+    SP.OpenWindow("settings")
+    headerTab("Totem-Leiste").run()
+    windowRow(name).control.action()
+    check(SP.db[call.save .. "Mode"] == "bar" and own.shown and not button.shown and not ShamanPilotCallBar.shown, name .. " on a bar of its own, the second call stays")
+    check(slot2:GetAttribute("spell") == 2484 and _G["ShamanPilotCall" .. page .. "Drop"]:GetAttribute("spell") == call.spell, name .. ": the bar's totems and the call")
+    local skin
+    for index = 1, 7 do
+        local fold = _G["ShamanPilotCall" .. page .. "Flyout2Totem" .. index]
+        if fold.shown and fold.entry and fold.entry.name == "Stoneskin Totem" then skin = fold end
+    end
+    combat, printed = true, nil
+    click(skin, "RightButton")
+    check(slot2:GetAttribute("spell") == skin.spell and slot2.spell == skin.spell and printed and printed:find(name), name .. ": a pick in combat")
+    check(SP.db.sets.ancestors[2] == "Stoneclaw Totem", "the second call keeps its totems")
+    combat = false
+    core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+    check(multicast[132 + (page - 1) * 4 + 2] == skin.spell and multicast[132 + 4 + 2] == claws, name .. " follows after the fight")
+    windowRow(name).control.action()
+    check(not own.shown and not button.shown, name .. " can be switched off")
+    SP.db[call.save .. "Mode"] = nil
+    known[SP.CALL_OF_THE_ANCESTORS], known[call.spell] = nil, nil
+    SP.db.sets.ancestors, SP.db.sets[call.set] = nil, nil
+    SP.SettingsChanged()
+    ShamanPilotWindow:Hide()
+end
+
+-- Totemic Call: brings the standing totems to you
+check(not ShamanPilotBarMove.shown and not ShamanPilotMove.shown, "no button before Totemic Call is learned")
+local low = ShamanPilotBar.height
+known[SP.TOTEMIC_CALL] = true
+SP.SettingsChanged()
+check(ShamanPilotBarMove.shown and ShamanPilotBarMove:GetAttribute("type") == "spell" and ShamanPilotBarMove:GetAttribute("spell") == SP.TOTEMIC_CALL, "Totemic Call in the totem bar")
+check(ShamanPilotMove.shown and ShamanPilotMove:GetAttribute("spell") == SP.TOTEMIC_CALL and ShamanPilotBar.height > low, "and in the totem list")
+local realCooldown = C_Spell.GetSpellCooldown
+C_Spell.GetSpellCooldown = function() return { startTime = now, duration = 30 } end
+SP.RefreshCompact()
+check(ShamanPilotBarMove.icon.desaturated, "grey while on cooldown")
+C_Spell.GetSpellCooldown = function() return { startTime = 0, duration = 0 } end
+SP.RefreshCompact()
+check(not ShamanPilotBarMove.icon.desaturated, "ready again")
+C_Spell.GetSpellCooldown = realCooldown
+totems[2] = { name = "Totem", start = now, duration = 120 }
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 8071)
+px = px + 60
+check(SP.TotemOutOfRange(2), "60 yards away: out of range")
+core.scripts.OnEvent(core, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", SP.TOTEMIC_CALL)
+check(not SP.TotemOutOfRange(2), "Totemic Call brought it along")
+px = px - 60
+totems[2] = nil
+SP.ResetTotems()
+SP.db.barMove = false
+SP.SettingsChanged()
+check(not ShamanPilotBarMove.shown and not ShamanPilotMove.shown and ShamanPilotBar.height == low, "Totemic Call can be hidden")
+check(ShamanPilotBarMove:GetAttribute("type") == "spell", "its key still works then")
+SP.db.barMove = true
+known[SP.TOTEMIC_CALL] = nil
+SP.SettingsChanged()
+for language, texts in pairs(SP.Translations) do
+    for _, text in ipairs({ "Call of the Spirits", "Totemic Call", "Show Totemic Call", "One totem per click. From level %d %s drops all four at once.",
+        "Appears once you have learned the call (level %d).", "Dropped together by this call, whatever set is active.",
+        "Brings your standing totems to you. Appears once you have learned it (level 22).",
+        "A button of its own in the single totem bar. Right click on it: choose its four totems." }) do
+        check(texts[text], language .. " has: " .. text)
+    end
+end
 
 -- out of combat: replacing a totem reports the slot empty for a moment
 local delayed = {}
@@ -1342,6 +1435,28 @@ waiting()
 last = SP.LastBalance()
 check(last.duration == 25 and last.lines[1].damage == 70, "two fights, one balance: " .. tostring(last.duration) .. " s")
 C_Timer.After = function(_, fn) fn() end
+-- a reload in the middle of a fight: its session is already there and still counts
+do
+    local lockdown = InCombatLockdown
+    InCombatLockdown = function() return true end
+    sessions[4] = { sessionID = 7 }
+    SP.CreateBalance()
+    InCombatLockdown = lockdown
+    now = now + 12
+    sources["7:0"] = { { spellID = 3606, creatureName = "", totalAmount = 90 } }
+    core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+    last = SP.LastBalance()
+    check(last.duration == 12 and last.lines[1] and last.lines[1].damage == 90, "the fight around a reload")
+    -- a list of spells the client hides
+    issecretvalue = function(value) return value == "secret" end
+    sessions[5] = { sessionID = 8 }
+    sources["8:0"] = "secret"
+    core.scripts.OnEvent(core, "PLAYER_REGEN_DISABLED")
+    now = now + 5
+    core.scripts.OnEvent(core, "PLAYER_REGEN_ENABLED")
+    issecretvalue = nil
+    check(SP.LastBalance().duration == 5, "hidden numbers leave them out")
+end
 SP.PreviewBalance()
 check(ShamanPilotBalance.shown, "example card")
 SP.OpenWindow("balance")
@@ -1769,6 +1884,48 @@ SP.db.testSpot = { "CENTER", "CENTER", 100, 50 }
 SP.KeepSpot("testSpot", 1, 2)
 check(SP.db.testSpot[3] == 50 and SP.db.testSpot[4] == 25, "twice the size, half the offset: it stays")
 SP.db.testSpot = nil
+
+-- the way to the tier sets, part of the gear tab
+do
+    local function sees(text)
+        for _, frame in ipairs(frames) do
+            if type(frame.title) == "table" and type(frame.detail) == "table" and frame.shown then
+                for _, label in ipairs({ frame.title, frame.detail, frame.value }) do
+                    if type(label) == "table" and label.shown ~= false and type(label.text) == "string" and label.text:find(text, 1, true) then return true end
+                end
+            end
+        end
+    end
+    local labels = { path = "Tier 0,5", materials = "Materialien", tier1 = "Tier 1" }
+    for _, spec in ipairs(SP.GearSpecs) do
+        SP.db.gearSpec = spec
+        assert(loadfile(root .. "/tests/sets.lua"))(SP, {
+            folder = root .. "/ShamanPilot", visible = sees,
+            same = { ["Tier 1"] = true, ["Magma Lord Bokk"] = true, ["Lord Incendius"] = true, ["Pyroguard Emberseer"] = true, ["Orcs"] = true },
+            open = function(view)
+                SP.OpenWindow("gear")
+                headerTab(labels[view]).run()
+            end,
+            press = function(text)
+                for _, frame in ipairs(frames) do
+                    if type(frame.title) == "table" and type(frame.title.text) == "string" and frame.title.text:find(text, 1, true) == 1 and frame.shown and frame.action then
+                        return frame.scripts.OnClick(frame)
+                    end
+                end
+            end,
+        })
+    end
+    SP.db.gearSpec = "Elemental"
+    SP.OpenWindow("gear")
+    headerTab("Tier 0,5").run()
+    check(sees("Bindings of The Five Thunders"), "Elemental pieces")
+    SP.db.gearSpec = "Enhancement"
+    SP.RenderWindow()
+    check(sees("Bands of The Five Thunders"), "Enhancement pieces")
+    SlashCmdList.SHAMANPILOT("tier")
+    check(sees("29 Quests erledigt"), "slash command")
+    SP.OpenWindow("settings")
+end
 
 -- Spanish: the esES file fills a table for esES and esMX, with every German key
 for _, code in ipairs({ "esES", "esMX" }) do

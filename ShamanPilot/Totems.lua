@@ -7,8 +7,6 @@ SP.MAX_SETS = 8
 -- "No set" just follows you: each element drops the totem you placed last.
 local BUILT_IN = { { "solo", "Solo" }, { "group", "Group" }, { "heal", "Healing" }, { "free", "No set" } }
 SP.Sets = {}
--- the four totems of Call of the Ancestors: a set of their own, never the active one
-SP.CALL_SET = "ancestors"
 
 function SP.RebuildSets()
     wipe(SP.Sets)
@@ -70,7 +68,11 @@ local defaults = {
     group = { [2] = "Strength of Earth Totem", [1] = "Flametongue Totem", [3] = "Mana Spring Totem", [4] = "Grace of Air Totem" },
     heal = { [2] = "Tremor Totem", [1] = "Flametongue Totem", [3] = "Mana Spring Totem", [4] = "Grounding Totem" },
 }
-defaults[SP.CALL_SET] = defaults.group
+
+-- a call with totems of its own starts with those of the group set
+local function startsWith(set)
+    return defaults[set] or SP.CallBySet(set) and defaults.group
+end
 
 local placed = {}
 local dropped = {}
@@ -115,14 +117,14 @@ local function playerSpot()
     if x and y and instance then return { x = x, y = y, instance = instance } end
 end
 
--- UNIT_SPELLCAST_SUCCEEDED: remember where a totem went down. Call of the
--- Elements and Call of the Ancestors drop all four at once.
+-- UNIT_SPELLCAST_SUCCEEDED: remember where a totem went down. The calls drop
+-- all four at once.
 function SP.TotemCast(spell)
     spell = SP.Number(spell)
     if not spell then return end
     local spot = playerSpot()
-    if spell == SP.CALL_OF_THE_ELEMENTS or spell == SP.CALL_OF_THE_ANCESTORS then
-        local page = spell == SP.CALL_OF_THE_ELEMENTS and 1 or 2
+    local page = SP.CallBySpell(spell)
+    if page then
         for slot = 1, 4 do
             dropped[slot] = spot and { x = spot.x, y = spot.y, instance = spot.instance, any = true }
             -- what lies on Blizzard's bar: a set chosen in combat is not there yet
@@ -290,7 +292,8 @@ end
 -- the totem picked for a slot and the rank to cast, or nothing at all
 function SP.ChosenTotem(slot, set)
     set = set or SP.ActiveSet()
-    local picked = SP.db.sets[set] and SP.db.sets[set][slot] or defaults[set] and defaults[set][slot]
+    local start = startsWith(set)
+    local picked = SP.db.sets[set] and SP.db.sets[set][slot] or start and start[slot]
     local id = SP.BestSpell(picked)
     if id then return SP.Entry(picked), id end
     for _, entry in ipairs(SP.TotemsFor(slot)) do
@@ -406,7 +409,7 @@ function SP.FollowTotem(slot, spell)
 end
 
 -- A right click in a fold-out picks the totem without dropping it: for the
--- active set, or on the bar of Call of the Ancestors for that call. In combat
+-- active set, or on the bar of a call for that call. In combat
 -- the element's button already has it (secure click); the calls and the list
 -- bar only follow after the fight.
 function SP.PickTotem(slot, entry, set)
@@ -418,8 +421,8 @@ function SP.PickTotem(slot, entry, set)
     end
     SP.ShowPickedTotem(slot, set)
     SP.UpdateBarActions()
-    local call = set == SP.CALL_SET and SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors")) or L("Drop all")
-    SP.Print(string.format(L("%s picked. %s uses it after the fight."), SP.DisplayName(entry), call))
+    local _, call = SP.CallBySet(set)
+    SP.Print(string.format(L("%s picked. %s uses it after the fight."), SP.DisplayName(entry), call and SP.CallName(call) or L("Drop all")))
 end
 
 -- they all go when you die: nobody destroyed them

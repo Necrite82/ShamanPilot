@@ -4,7 +4,10 @@
 	<Binding name="CLICK ShamanPilotKey3:Keys" category="ADDONS"></Binding>
 	<Binding name="CLICK ShamanPilotKey4:Keys" category="ADDONS"></Binding>
 	<Binding name="CLICK ShamanPilotBarDropAll:Keys" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotBarCall2:Keys" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotBarCall3:Keys" category="ADDONS"></Binding>
 	<Binding name="CLICK ShamanPilotBarRecall:Keys" category="ADDONS"></Binding>
+	<Binding name="CLICK ShamanPilotBarMove:Keys" category="ADDONS"></Binding>
 	<Binding name="CLICK ShamanPilotSetSwitch:Keys" category="ADDONS"></Binding>
 	<Binding name="CLICK ShamanPilotSetSwitch:KeysBack" category="ADDONS"></Binding>
 	<Binding name="CLICK ShamanPilotweaponButton:Keys" category="ADDONS"></Binding>

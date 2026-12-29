@@ -1,5 +1,5 @@
 local _, SP = ...
-local Call, L = SP.Call, SP.L
+local Call, Number, L = SP.Call, SP.Number, SP.L
 
 -- Totem slots as the client numbers them. The bar and the window show them
 -- in the order of the shaman's own totem bar: earth, fire, water, air.
@@ -13,10 +13,51 @@ SP.SlotOrder = { 2, 1, 3, 4 }
 
 SP.CALL_OF_THE_ELEMENTS = 66842
 SP.CALL_OF_THE_ANCESTORS = 66843
+SP.CALL_OF_THE_SPIRITS = 66844
 SP.TOTEMIC_RECALL = 36936
 SP.TOTEMIC_CALL = 437009 -- brings the standing totems to you
 SP.REINCARNATION = 20608
 SP.ANKH = 17030
+
+-- Each call drops one page of Blizzard's totem bar, four totems at once. The
+-- first follows the active set, every other one has four totems of its own
+-- (set) and keeps its settings under "save".
+SP.Calls = {
+    { spell = SP.CALL_OF_THE_ELEMENTS, name = "Call of the Elements", level = 20 },
+    { spell = SP.CALL_OF_THE_ANCESTORS, name = "Call of the Ancestors", level = 30, set = "ancestors", save = "call" },
+    { spell = SP.CALL_OF_THE_SPIRITS, name = "Call of the Spirits", level = 40, set = "spirits", save = "call3" },
+}
+
+-- Blizzard's own bar lists its calls page by page: one that a later patch adds there works here as well
+function SP.FindCalls()
+    local list = _G.TOTEM_MULTI_CAST_SUMMON_SPELLS
+    if type(list) ~= "table" then return end
+    for page = #SP.Calls + 1, #list do
+        local spell = Number(list[page])
+        if not spell then return end
+        SP.Calls[page] = {
+            spell = spell, name = "Call " .. page, set = "call" .. page, save = "call" .. page,
+            level = Number(Call(C_Spell and C_Spell.GetSpellLevelLearned, spell)) or 0,
+        }
+    end
+end
+
+-- the page a call drops, and the call itself
+function SP.CallBySpell(spell)
+    for page, call in ipairs(SP.Calls) do
+        if call.spell == spell then return page, call end
+    end
+end
+
+function SP.CallBySet(set)
+    for page, call in ipairs(SP.Calls) do
+        if set and call.set == set then return page, call end
+    end
+end
+
+function SP.CallName(call)
+    return SP.SpellName(call.spell, L(call.name))
+end
 
 local byName = {}
 SP.TotemSlotBySpell = {}
