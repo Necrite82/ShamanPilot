@@ -104,6 +104,9 @@ function SP.UpdateBarActions()
     extras.recall:SetAttribute("spell", SP.TOTEMIC_RECALL)
     extras.recall:SetEnabled(recall)
     extras.recall.text:SetTextColor(recall and .9 or .45, recall and .92 or .47, recall and .94 or .5)
+    extras.move:SetAttribute("type", SP.MoveShown() and "spell" or nil)
+    extras.move:SetAttribute("spell", SP.TOTEMIC_CALL)
+    extras.move.text:SetText(SP.SpellName(SP.TOTEMIC_CALL, L("Totemic Call")))
     local _, imbue = SP.ChosenImbue()
     setSpell(extras.weapon, imbue)
     local _, shieldId = SP.ChosenShield()
@@ -124,37 +127,35 @@ function SP.ActionsPending()
 end
 
 -- Put the chosen totems on Blizzard's own multi-cast bar: page 1 is what
--- Call of the Elements drops (the active set), page 2 what Call of the
--- Ancestors drops (its own four totems).
-local called = { {}, {} }
-
-local function pageSet(page)
-    return page == 2 and SP.CALL_SET or nil
-end
+-- Call of the Elements drops (the active set), the next pages what the other
+-- calls drop (their own four totems).
+local called = {}
 
 -- the totem a call drops in a slot: the one that was put there, not what the set says since
 function SP.CalledTotem(slot, page)
     page = page or 1
-    if called[page][slot] then return called[page][slot] end
-    local _, id = SP.ChosenTotem(slot, pageSet(page))
+    if called[page] and called[page][slot] then return called[page][slot] end
+    local _, id = SP.ChosenTotem(slot, SP.Calls[page].set)
     return id
 end
 
 function SP.FillMultiCast()
     if type(SetMultiCastSpell) ~= "function" then return end
-    for index = 1, 8 do
+    for index = 1, 4 * #SP.Calls do
         local button = _G["MultiCastActionButton" .. index]
-        local page = index > 4 and 2 or 1
-        if button and button.CalculateAction and (page == 1 or SP.Knows(SP.CALL_OF_THE_ANCESTORS)) then
+        local page = math.floor((index - 1) / 4) + 1
+        local call = SP.Calls[page]
+        if button and button.CalculateAction and (page == 1 or SP.Knows(call.spell)) then
             -- the button's id is the page's offset plus the totem slot
             local number = SP.Number(SP.Call(button.GetID, button))
             local slot = number and (number - 1) % 4 + 1
-            local _, id = SP.ChosenTotem(slot or 0, pageSet(page))
+            local _, id = SP.ChosenTotem(slot or 0, call.set)
             local action = SP.Number(SP.Call(button.CalculateAction, button))
             if id and action then
                 -- writing a slot sends an event that fills the bars again: only when it is something new
                 local kind, there = SP.Call(GetActionInfo, action)
                 if kind ~= "spell" or SP.Number(there) ~= id then pcall(SetMultiCastSpell, action, id) end
+                called[page] = called[page] or {}
                 called[page][slot] = id
             end
         end
@@ -419,6 +420,11 @@ function SP.CreateBar()
     end
     extras.all = smallButton("ShamanPilotDropAll", L("Drop all"), previous, 0)
     extras.recall = smallButton("ShamanPilotRecall", L("Recall"), previous, (WIDTH - 18) / 2 + 6)
+    extras.move = smallButton("ShamanPilotMove", L("Totemic Call"), previous, 0)
+    extras.move:SetWidth(WIDTH - 12)
+    extras.move:ClearAllPoints()
+    extras.move:SetPoint("TOPLEFT", extras.all, "BOTTOMLEFT", 0, -4)
+    SP.WatchClicks(extras.move)
     extras.weapon = actionRow("ShamanPilotImbue", 24)
     extras.weapon:SetPoint("TOPLEFT", extras.all, "BOTTOMLEFT", 0, -6)
     extras.shield = actionRow("ShamanPilotShield", 24)
@@ -512,10 +518,13 @@ function SP.LayoutBar()
     for _, slot in ipairs(SP.SlotOrder) do rows[slot]:SetShown(totems) end
     extras.all:SetShown(totems)
     extras.recall:SetShown(totems)
+    local move = totems and SP.MoveShown()
+    extras.move:SetShown(move)
     extras.weapon:SetShown(weapons)
     extras.shield:SetShown(weapons)
     local last, height = bar.head, 4 + 16
     if totems then last, height = extras.all, height + 4 * (ROW + 4) + 30 end
+    if move then last, height = extras.move, height + 4 + (extras.move:GetHeight() or 0) end
     extras.weapon:ClearAllPoints()
     extras.weapon:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -6)
     if weapons then last, height = extras.shield, height + 56 end

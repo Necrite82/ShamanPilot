@@ -29,6 +29,9 @@ if SP.CreateBalance then table.insert(AREAS, 2, { key = "balance", label = "Bala
 if SP.ShowGearSheet then
     local subs = {}
     for index, spec in ipairs(SP.GearSpecs) do subs[index] = { spec, "gear", spec } end
+    if SP.SetPath then
+        for _, sub in ipairs({ { "Tier 0.5", "sets", "path" }, { "Materials", "sets", "materials" }, { "Tier 1", "sets", "tier1" } }) do subs[#subs + 1] = sub end
+    end
     table.insert(AREAS, 4, { key = "gear", label = "Gear", subs = subs })
 end
 
@@ -301,13 +304,9 @@ local function setRows(set)
     end
 end
 
-local function callName()
-    return SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors"))
-end
-
 local function totemsPage()
     local set = U.set or SP.ActiveSet()
-    local call = set == SP.CALL_SET
+    local _, call = SP.CallBySet(set)
     if not call and not SP.SetEntry(set) then set = SP.ActiveSet() U.set = set end
     local active = set == SP.ActiveSet()
     local chosen = {}
@@ -316,10 +315,10 @@ local function totemsPage()
         chosen[#chosen + 1] = SP.ElementName(slot) .. ": " .. (entry and SP.DisplayName(entry) or "–")
     end
     if call then
-        -- the second call is no set to switch to: it always drops these four
-        local level = SP.Knows(SP.CALL_OF_THE_ANCESTORS) and "" or " (" .. fmt(L("from level %d"), 30) .. ")"
-        row(callName() .. level, table.concat(chosen, " · "))
-        row(L("Its own four totems"), L("Dropped together by the second call, whatever set is active."))
+        -- no set to switch to: this call always drops these four
+        local level = SP.Knows(call.spell) and "" or " (" .. fmt(L("from level %d"), call.level) .. ")"
+        row(SP.CallName(call) .. level, table.concat(chosen, " · "))
+        row(L("Its own four totems"), L("Dropped together by this call, whatever set is active."))
     else
         row(fmt(L("Set: %s"), SP.SetName(SP.SetEntry(set))), table.concat(chosen, " · "), {
             button = active and L("Active set") or L("Use this set"), pressed = active,
@@ -708,7 +707,9 @@ local function generalSettings()
             SP.PlaceTalentBar()
             SP.PlaceScan()
             SP.db.windowPosition, SP.db.barPosition, SP.db.compactPosition, SP.db.mapWindow = nil, nil, nil, nil
-            SP.db.callPosition = nil
+            for _, call in ipairs(SP.Calls) do
+                if call.save then SP.db[call.save .. "Position"] = nil end
+            end
             SP.db.noticePosition = nil
             SP.PlaceNotice()
             SP.db.radarPosition, SP.db.balancePosition = nil, nil
@@ -742,20 +743,29 @@ local function barSettings()
             SP.SettingsChanged()
         end,
     })
-    -- Call of the Ancestors: in the single totem bar, on a bar of its own, or not at all
-    local mode = SP.CallMode()
+    -- the calls with their own totems: in the single totem bar, on a bar of their own, or not at all
     local modes = {
-        button = { "A second button in the single totem bar. Right click on it: choose its four totems.", "Own bar", "bar" },
+        button = { "A button of its own in the single totem bar. Right click on it: choose its four totems.", "Own bar", "bar" },
         bar = { "A bar of its own with four totems. Right click in a fold-out picks, left click drops.", "Off", "off" },
         off = { "Not shown.", "Button in the single totem bar", "button" },
     }
-    row(callName(), L(modes[mode][1]), {
-        button = L(modes[mode][2]), action = function()
-            if SP.InCombat() then SP.Print(L("Not possible in combat")) return end
-            SP.db.callMode = modes[mode][3]
-            SP.SettingsChanged()
-        end,
-    })
+    for _, call in ipairs(SP.Calls) do
+        if call.set then
+            local mode = SP.CallMode(call)
+            local detail = L(modes[mode][1])
+            if mode ~= "off" and not SP.CallShown(call, mode) then
+                detail = detail .. " " .. fmt(L("Appears once you have learned the call (level %d)."), call.level)
+            end
+            row(SP.CallName(call), detail, {
+                button = L(modes[mode][2]), action = function()
+                    if SP.InCombat() then SP.Print(L("Not possible in combat")) return end
+                    SP.db[call.save .. "Mode"] = modes[mode][3]
+                    SP.SettingsChanged()
+                end,
+            })
+        end
+    end
+    settingToggle("barMove", "Show Totemic Call", "Brings your standing totems to you. Appears once you have learned it (level 22).")
     settingToggle("tooltipCorner", "Tooltips at the screen edge", "Where the game shows its own tooltips (bottom right), so they never cover the totems.")
     local vertical = SP.Vertical()
     row(L("Bar orientation"), L(vertical and "Vertical" or "Horizontal") .. " · " .. L("For the totem bar and the weapon and shield bar."), {
@@ -921,8 +931,10 @@ local function headerButton(index)
 end
 
 local function areaFor()
+    -- the way to the sets is part of the gear tab
+    local key = U.page == "sets" and "gear" or U.page
     for _, area in ipairs(AREAS) do
-        if area.key == U.page then return area end
+        if area.key == key then return area end
     end
 end
 
@@ -933,6 +945,7 @@ local function subActive(sub)
     if sub[2] == "talents" then return sub[3] == (U.talentUse or (SP.ActiveBuild() and SP.ActiveBuild().use) or "leveling") end
     if sub[2] == "enemies" then return sub[3] == (U.enemyView or "target") end
     if sub[2] == "gear" then return sub[3] == SP.GearSpec() end
+    if sub[2] == "sets" then return sub[3] == (U.setView or "path") end
     return true
 end
 
@@ -942,6 +955,7 @@ local function openSub(sub)
     if sub[2] == "talents" then U.talentUse = sub[3] end
     if sub[2] == "enemies" then U.enemyView = sub[3] end
     if sub[2] == "gear" then SP.db.gearSpec = sub[3] end
+    if sub[2] == "sets" then U.setView = sub[3] end
     SP.OpenWindow(sub[2])
 end
 
@@ -970,7 +984,9 @@ local function renderChrome()
         if area.key == "totems" then
             subs = {}
             for _, entry in ipairs(SP.Sets) do subs[#subs + 1] = { SP.SetName(entry), "totems", entry[1], plain = true } end
-            if SP.CallMode() ~= "off" then subs[#subs + 1] = { callName(), "totems", SP.CALL_SET, plain = true } end
+            for _, call in ipairs(SP.Calls) do
+                if call.set and SP.CallMode(call) ~= "off" then subs[#subs + 1] = { SP.CallName(call), "totems", call.set, plain = true } end
+            end
         end
         for _, sub in ipairs(subs) do
             list[#list + 1] = { label = sub[1], on = subActive(sub), run = function() openSub(sub) end }
@@ -1015,15 +1031,18 @@ local function renderChrome()
     U.sub:SetText(fmt(L("Shaman level %d · active set: %s"), level, setName or ""))
 end
 
-local pages = { totems = totemsPage, weapons = weaponsPage, quests = questsPage, trainer = trainerPage, talents = talentsPage, enemies = enemiesPage, balance = balancePage, gear = gearPage }
+local pages = { totems = totemsPage, weapons = weaponsPage, quests = questsPage, trainer = trainerPage, talents = talentsPage, enemies = enemiesPage, balance = balancePage, gear = gearPage,
+    sets = function() if SP.SetPage then SP.SetPage(U.setView or "path") else totemsPage() end end }
+SP.Style = { palette = palette, row = row, section = section }
 
 function SP.RenderWindow()
     if U.mini then U.mini:SetShown(SP.db.minimap) end
     if not U.window or not U.window:IsShown() then return end
     renderChrome()
-    if U.lastPage ~= U.page then
+    local place = U.page == "sets" and "sets:" .. (U.setView or "path") or U.page
+    if U.lastPage ~= place then
         U.scroll:SetVerticalScroll(0)
-        U.lastPage = U.page
+        U.lastPage = place
     end
     U.y, U.used = 0, 0
     if SP.HideGearSheet then SP.HideGearSheet() end
@@ -1203,6 +1222,7 @@ function SP.OpenWindow(page)
     if page then
         U.page = page
         for _, area in ipairs(AREAS) do if area.key == page then U.lastArea = page end end
+        if page == "sets" then U.lastArea = page end
     end
     U.window:Show()
     SP.RenderWindow()

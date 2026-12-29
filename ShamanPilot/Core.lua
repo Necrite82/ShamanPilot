@@ -62,6 +62,8 @@ local function slash(message)
         SP.SettingsChanged()
     elseif message == "settings" or message == "einstellungen" or message == "options" then
         SP.OpenWindow("settings")
+    elseif message == "sets" or message == "tier" then
+        SP.OpenWindow("sets")
     elseif message == "debug" then
         SP.TotemDebug()
         SP.ScanDebug()
@@ -87,10 +89,11 @@ local function initialize()
     SP.db.setBySpec = type(SP.db.setBySpec) == "table" and SP.db.setBySpec or {}
     SP.RebuildSets()
     SP.db.totemDurations = type(SP.db.totemDurations) == "table" and SP.db.totemDurations or {}
-    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "pulseFlash", "groupRange", "radar", "milestones", "maelstrom", "maelstromBlink", "procs", "swing", "swingBolt", "swingSpells" }) do
+    for _, key in ipairs({ "showBar", "warnDestroyed", "warnTotemItem", "warnImbue", "barWeapons", "barAnkh", "barReagents", "minimap", "warnRange", "compactBar", "talentBar", "barTotems", "weaponBar", "enemyScan", "soundAlerts", "flashAlerts", "specSets", "vendorReminder", "hideBlizzardTotems", "barMove", "bigWarnings", "warnShield", "warnReagents", "warnExpire", "pulse", "pulseFlash", "groupRange", "radar", "milestones", "maelstrom", "maelstromBlink", "procs", "swing", "swingBolt", "swingSpells" }) do
         if type(SP.db[key]) ~= "boolean" then SP.db[key] = true end
     end
     SP.db.lockBar = SP.db.lockBar == true
+    SP.FindCalls()
     SP.db.balanceCard = SP.db.balanceCard or "long"
     SP.CreateBar()
     SP.CreateCompactBar()

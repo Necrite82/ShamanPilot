@@ -11,6 +11,7 @@ BINDING_HEADER_SHAMANPILOT = "ShamanPilot"
 for name, text in pairs({
     ShamanPilotKey2 = "Drop earth totem", ShamanPilotKey1 = "Drop fire totem", ShamanPilotKey3 = "Drop water totem",
     ShamanPilotKey4 = "Drop air totem", ShamanPilotBarDropAll = "Drop all totems", ShamanPilotBarRecall = "Totemic Recall",
+    ShamanPilotBarCall2 = "Call of the Ancestors", ShamanPilotBarCall3 = "Call of the Spirits", ShamanPilotBarMove = "Totemic Call",
     ShamanPilotSetSwitch = "Next totem set", ShamanPilotweaponButton = "Cast weapon imbue", ShamanPilotshieldButton = "Cast shield",
 }) do
     -- a mouse button of its own: "shift" on the bars belongs to dragging, a key binding may use it
@@ -18,13 +19,14 @@ for name, text in pairs({
 end
 _G["BINDING_NAME_CLICK ShamanPilotSetSwitch:KeysBack"] = L("Previous totem set")
 local white = "Interface\\Buttons\\WHITE8X8"
-local bar, switch, all, recall
+local bar, switch, all, recall, move
 local buttons = {}
 local keys = {}
 local flyouts = {}
--- Call of the Ancestors: a second button in this bar, or a bar of its own
-local second, callBar, callDrop
-local callButtons, callFlyouts = {}, {}
+-- The calls with totems of their own: each has a button in this bar and a bar
+-- of its own, the settings say which one shows. By page: call, button, bar,
+-- slots, flyouts, drop.
+local extras = {}
 local FLYOUT = 7
 local pending = false
 local elapsed = 0
@@ -90,44 +92,61 @@ local function arrange()
     local items = { { switch } }
     for _, slot in ipairs(SP.SlotOrder) do items[#items + 1] = buttons[slot] end
     items[#items + 1] = { all, gap = 4 }
-    if SP.CallMode() == "button" then items[#items + 1] = { second } end
+    for _, extra in ipairs(extras) do
+        if SP.CallShown(extra.call, "button") then items[#items + 1] = { extra.button } end
+    end
     items[#items + 1] = { recall }
+    if SP.MoveShown() then items[#items + 1] = { move } end
     SP.ArrangeBar(bar, items, SIZE, GAP)
 end
 
-local function arrangeCall()
+local function arrangeCall(extra)
     local items = {}
-    for _, slot in ipairs(SP.SlotOrder) do items[#items + 1] = { callButtons[slot] } end
-    items[#items + 1] = { callDrop, gap = 4 }
-    SP.ArrangeBar(callBar, items, SIZE, GAP)
+    for _, slot in ipairs(SP.SlotOrder) do items[#items + 1] = { extra.slots[slot] } end
+    items[#items + 1] = { extra.drop, gap = 4 }
+    SP.ArrangeBar(extra.bar, items, SIZE, GAP)
 end
 
--- where Call of the Ancestors goes: "button" in this bar (the default), a "bar" of its own, or "off"
-function SP.CallMode()
-    local mode = SP.db and SP.db.callMode
+-- where a call goes: "button" in this bar (the default), a "bar" of its own, or "off"
+function SP.CallMode(call)
+    local mode = SP.db and SP.db[call.save .. "Mode"]
     if mode == "bar" or mode == "off" then return mode end
     return "button"
 end
 
--- The call button: Call of the Ancestors once it is learned, before that its
--- four totems one per click.
-local function fillCall(button)
+-- Does it show there now? The third call and later ones only take up room
+-- once they are learned, or when their place was picked in the settings.
+function SP.CallShown(call, mode)
+    if SP.CallMode(call) ~= mode then return false end
+    return call.set == "ancestors" or SP.db[call.save .. "Mode"] ~= nil or SP.Knows(call.spell)
+end
+
+-- Totemic Call brings the standing totems to you
+function SP.MoveShown()
+    return SP.db.barMove and SP.Knows(SP.TOTEMIC_CALL)
+end
+
+-- A call's button: the call once it is learned, before that its four totems
+-- one per click.
+local function fillCall(button, call)
     local names = {}
     for _, slot in ipairs(SP.SlotOrder) do
-        local _, id = SP.ChosenTotem(slot, SP.CALL_SET)
+        local _, id = SP.ChosenTotem(slot, call.set)
         if id then names[#names + 1] = SP.SpellName(id) end
     end
-    button.icon:SetTexture(SP.SpellIcon(SP.CALL_OF_THE_ANCESTORS) or 134400)
-    if SP.Knows(SP.CALL_OF_THE_ANCESTORS) then
+    button.icon:SetTexture(SP.SpellIcon(call.spell) or 134400)
+    if SP.Knows(call.spell) then
         button:SetAttribute("type", "spell")
-        button:SetAttribute("spell", SP.CALL_OF_THE_ANCESTORS)
-        button.spell = SP.CALL_OF_THE_ANCESTORS
+        button:SetAttribute("spell", call.spell)
+        button.spell = call.spell
     else
         button:SetAttribute("type", #names > 0 and "macro" or nil)
         button:SetAttribute("macrotext", "/castsequence reset=combat/15 " .. table.concat(names, ", "))
         button.spell = nil
     end
-    button.title = SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors"))
+    button.title = SP.CallName(call)
+    button.hint = button.spell and L("Drops the four totems chosen for this call.")
+        or string.format(L("One totem per click. From level %d %s drops all four at once."), call.level, button.title)
     button.totems = #names > 0 and table.concat(names, ", ") or nil
     button.icon:SetDesaturated(button:GetAttribute("type") == nil)
 end
@@ -174,14 +193,17 @@ function SP.UpdateCompactActions()
         end
         keys[slot]:SetAttribute("spell", buttons[slot][active].spell)
     end
-    -- the call's bar in place first: its fold-outs open by where it stands
-    callBar:SetShown(SP.CallMode() == "bar")
-    callBar:SetScale(SP.db.callScale or 1)
-    SP.KeepHandles(callBar)
-    arrangeCall()
-    callBar.grip:SetShown(not SP.db.lockBar)
-    callBar.head.back:SetShown(not SP.db.lockBar)
-    callBar.head.hint:SetShown(not SP.db.lockBar and not SP.Vertical())
+    -- the bars of the calls in place first: their fold-outs open by where they stand
+    for _, extra in ipairs(extras) do
+        local own = extra.bar
+        own:SetShown(SP.CallShown(extra.call, "bar"))
+        own:SetScale(SP.db[extra.call.save .. "Scale"] or 1)
+        SP.KeepHandles(own)
+        arrangeCall(extra)
+        own.grip:SetShown(not SP.db.lockBar)
+        own.head.back:SetShown(not SP.db.lockBar)
+        own.head.hint:SetShown(not SP.db.lockBar and not SP.Vertical())
+    end
     SP.LayoutFlyouts()
     -- For a set chosen in combat: Blizzard's bar keeps the old totems until the fight is over, so "Drop all" casts the
     -- new ones in turn. The set switch exchanges the action by itself (its snippet below).
@@ -222,25 +244,30 @@ function SP.UpdateCompactActions()
     recall.spell = SP.TOTEMIC_RECALL
     recall.icon:SetTexture(SP.SpellIcon(SP.TOTEMIC_RECALL) or 134400)
     recall.icon:SetDesaturated(not known)
-    local mode = SP.CallMode()
-    second:SetShown(mode == "button")
-    fillCall(second)
-    second.hint = (second.spell and L("Drops the four totems chosen for this call.") or L("One totem per click. From level 30 Call of the Ancestors drops all four at once."))
-        .. " " .. L("Right click: choose its totems.")
-    for _, slot in ipairs(SP.SlotOrder) do
-        local button = callButtons[slot]
-        local totem, id = SP.ChosenTotem(slot, SP.CALL_SET)
-        button.spell, button.entry = id, totem
-        button:SetAttribute("type", id and "spell" or nil)
-        button:SetAttribute("spell", id)
-        button.icon:SetTexture(id and SP.SpellIcon(id) or 134400)
-        button.icon:SetDesaturated(id == nil)
-        button.title = not id and SP.ElementName(slot) or nil
-        button.hint = id and L("Left click: drop totem. Right click: all totems of this element.") or L("not learned yet")
+    move:SetShown(SP.MoveShown())
+    -- a key binding works with the button hidden as well
+    move:SetAttribute("type", SP.Knows(SP.TOTEMIC_CALL) and "spell" or nil)
+    move:SetAttribute("spell", SP.TOTEMIC_CALL)
+    move.spell = SP.TOTEMIC_CALL
+    move.icon:SetTexture(SP.SpellIcon(SP.TOTEMIC_CALL) or 134400)
+    for _, extra in ipairs(extras) do
+        local call = extra.call
+        extra.button:SetShown(SP.CallShown(call, "button"))
+        fillCall(extra.button, call)
+        extra.button.hint = extra.button.hint .. " " .. L("Right click: choose its totems.")
+        for _, slot in ipairs(SP.SlotOrder) do
+            local button = extra.slots[slot]
+            local totem, id = SP.ChosenTotem(slot, call.set)
+            button.spell, button.entry = id, totem
+            button:SetAttribute("type", id and "spell" or nil)
+            button:SetAttribute("spell", id)
+            button.icon:SetTexture(id and SP.SpellIcon(id) or 134400)
+            button.icon:SetDesaturated(id == nil)
+            button.title = not id and SP.ElementName(slot) or nil
+            button.hint = id and L("Left click: drop totem. Right click: all totems of this element.") or L("not learned yet")
+        end
+        fillCall(extra.drop, call)
     end
-    fillCall(callDrop)
-    callDrop.hint = callDrop.spell and L("Drops the four totems chosen for this call.")
-        or L("One totem per click. From level 30 Call of the Ancestors drops all four at once.")
     paintSwitch()
     SP.RefreshCompact()
 end
@@ -289,7 +316,7 @@ end
 
 function SP.LayoutFlyouts()
     layoutFlyouts(flyouts, function(slot) return buttons[slot][1] end, bar)
-    if callBar then layoutFlyouts(callFlyouts, function(slot) return callButtons[slot] end, callBar) end
+    for _, extra in ipairs(extras) do layoutFlyouts(extra.flyouts, function(slot) return extra.slots[slot] end, extra.bar) end
 end
 
 -- Blizzard's own totem bar is parked on a hidden frame while the single bar
@@ -320,7 +347,9 @@ end
 function SP.ShowPickedTotem(slot, set)
     if not bar or not buttons[slot] then return end
     local button = buttons[slot][setIndex(SP.ActiveSet())]
-    if set == SP.CALL_SET then button = callButtons[slot] end
+    for _, extra in ipairs(extras) do
+        if extra.call.set == set then button = extra.slots[slot] end
+    end
     local entry, id = SP.ChosenTotem(slot, set)
     if not button or not id then return end
     button.spell, button.entry = id, entry
@@ -334,7 +363,8 @@ local function paintBeats()
     for _, slot in ipairs(SP.SlotOrder) do
         local share, flash, _
         if SP.db.pulse then share, _, flash = SP.TotemBeat(slot) end
-        local list = { callButtons[slot] }
+        local list = {}
+        for _, extra in ipairs(extras) do list[#list + 1] = extra.slots[slot] end
         for _, button in ipairs(buttons[slot]) do list[#list + 1] = button end
         for _, button in ipairs(list) do
             SP.PaintBeat(button, button:IsShown() and share or nil, flash)
@@ -382,7 +412,7 @@ local function paintButton(button, slot, look)
     end
 end
 
-local function paintSlot(slot, main, extra)
+local function paintSlot(slot, main)
     local look = { color = SP.Elements[slot].color, state = SP.TotemState(slot), out = SP.TotemOutOfRange(slot) }
     if SP.db.groupRange and SP.GroupInRange then look.near, look.total = SP.GroupInRange(slot) end
     SP.RangeSeen(slot, look.out)
@@ -391,14 +421,37 @@ local function paintSlot(slot, main, extra)
     if main then
         for _, button in ipairs(buttons[slot]) do paintButton(button, slot, look) end
     end
-    if extra then paintButton(callButtons[slot], slot, look) end
+    for _, extra in ipairs(extras) do
+        if extra.bar:IsShown() then paintButton(extra.slots[slot], slot, look) end
+    end
+end
+
+-- Totemic Call has a cooldown of its own
+local function paintMove()
+    local cooling = SP.MoveShown() and SP.SpellCooling ~= nil and SP.SpellCooling(SP.TOTEMIC_CALL)
+    if cooling == move.cooling then return end
+    move.cooling = cooling
+    local duration = cooling and SP.Call(C_Spell and C_Spell.GetSpellCooldownDuration, SP.TOTEMIC_CALL, true)
+    if duration and move.cooldown.SetCooldownFromDurationObject then
+        pcall(move.cooldown.SetCooldownFromDurationObject, move.cooldown, duration)
+    end
+    move.cooldown:SetShown(duration ~= nil and duration ~= false)
+    move.icon:SetDesaturated(cooling)
+end
+
+-- the first of the calls' bars on screen
+local function shownCallBar()
+    for _, extra in ipairs(extras) do
+        if extra.bar:IsShown() then return extra.bar end
+    end
 end
 
 function SP.RefreshCompact()
     if not bar then return end
-    local main, extra = bar:IsShown(), callBar and callBar:IsShown()
-    if not main and not extra then return end
-    for _, slot in ipairs(SP.SlotOrder) do paintSlot(slot, main, extra) end
+    local main = bar:IsShown()
+    if not main and not shownCallBar() then return end
+    for _, slot in ipairs(SP.SlotOrder) do paintSlot(slot, main) end
+    if main then paintMove() end
 end
 
 local function tooltip(self)
@@ -427,20 +480,21 @@ local function place()
     end
 end
 
--- the bar of Call of the Ancestors starts above the totem bar, or beside a vertical one
-local function placeCall()
-    callBar:ClearAllPoints()
-    local spot = SP.db.callPosition
+-- the bars of the calls start one above the other over the totem bar, or beside a vertical one
+local function placeCall(extra)
+    local own, away = extra.bar, 60 * (extra.page - 2)
+    own:ClearAllPoints()
+    local spot = SP.db[extra.call.save .. "Position"]
     if type(spot) == "table" and type(spot[1]) == "string" then
-        callBar:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
+        own:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
     else
-        callBar:SetPoint("BOTTOM", UIParent, "BOTTOM", SP.Vertical() and -240 or 0, SP.Vertical() and 190 or 250)
+        own:SetPoint("BOTTOM", UIParent, "BOTTOM", SP.Vertical() and -240 - away or 0, SP.Vertical() and 190 or 250 + away)
     end
 end
 
 SP.PlaceCompactBar = function()
     if bar then place() end
-    if callBar then placeCall() end
+    for _, extra in ipairs(extras) do placeCall(extra) end
 end
 
 -- drag the corner to scale a bar; the top left corner stays put
@@ -601,15 +655,20 @@ local function wireElement(button, fly)
     ]=])
 end
 
--- The bar of Call of the Ancestors: its four totems, each with a fold-out, and the call itself.
-local function createCallBar()
-    callBar = CreateFrame("Frame", "ShamanPilotCallBar", UIParent)
-    callBar:SetSize(5 * SIZE + 4 * GAP + 4, SIZE + 16)
-    callBar:SetClampedToScreen(true)
-    callBar:SetMovable(true)
-    callBar:Hide()
-    placeCall()
-    local head = CreateFrame("Frame", nil, callBar)
+-- The bar of a call: its four totems, each with a fold-out, and the call itself.
+local function createCallBar(extra)
+    local call, page = extra.call, extra.page
+    local key = call.save .. "Position"
+    -- the second call's frames carry no number
+    local prefix = "ShamanPilotCall" .. (page > 2 and page or "")
+    local own = CreateFrame("Frame", prefix .. "Bar", UIParent)
+    extra.bar = own
+    own:SetSize(5 * SIZE + 4 * GAP + 4, SIZE + 16)
+    own:SetClampedToScreen(true)
+    own:SetMovable(true)
+    own:Hide()
+    placeCall(extra)
+    local head = CreateFrame("Frame", nil, own)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
     head:SetHeight(16)
@@ -621,40 +680,54 @@ local function createCallBar()
     head.hint:SetPoint("RIGHT", -3, 0)
     head.hint:SetTextColor(.94, .82, .54)
     head.hint:SetText(L("drag"))
-    callBar.head = head
-    SP.DragBar(head, callBar, "callPosition")
-    callBar.setLabel = outlined(head, 10)
-    callBar.setLabel:SetPoint("LEFT", 2, 0)
-    callBar.setLabel:SetTextColor(.94, .82, .54)
-    callBar.setLabel:SetText(SP.SpellName(SP.CALL_OF_THE_ANCESTORS, L("Call of the Ancestors")))
-    makeFlyouts("ShamanPilotCallFlyout", callBar, SP.CALL_SET, callFlyouts)
+    own.head = head
+    SP.DragBar(head, own, key)
+    own.setLabel = outlined(head, 10)
+    own.setLabel:SetPoint("LEFT", 2, 0)
+    own.setLabel:SetTextColor(.94, .82, .54)
+    own.setLabel:SetText(SP.CallName(call))
+    makeFlyouts(prefix .. "Flyout", own, call.set, extra.flyouts)
     for _, slot in ipairs(SP.SlotOrder) do
-        local button = iconButton("ShamanPilotCallSlot" .. slot, "SecureActionButtonTemplate", callBar)
-        button.home = callBar
+        local button = iconButton(prefix .. "Slot" .. slot, "SecureActionButtonTemplate", own)
+        button.home = own
         SP.WatchClicks(button)
-        SP.ShiftDrag(button, callBar, "callPosition")
-        wireElement(button, callFlyouts[slot])
-        SecureHandlerSetFrameRef(callFlyouts[slot], "set1", button)
-        SecureHandlerSetFrameRef(callFlyouts[slot], "zone", button)
-        callButtons[slot] = button
+        SP.ShiftDrag(button, own, key)
+        wireElement(button, extra.flyouts[slot])
+        SecureHandlerSetFrameRef(extra.flyouts[slot], "set1", button)
+        SecureHandlerSetFrameRef(extra.flyouts[slot], "zone", button)
+        extra.slots[slot] = button
     end
-    callDrop = iconButton("ShamanPilotCallDrop", "SecureActionButtonTemplate", callBar)
-    callDrop.home = callBar
-    SP.WatchClicks(callDrop)
-    SP.ShiftDrag(callDrop, callBar, "callPosition")
-    callDrop:SetScript("OnEnter", tooltip)
-    callDrop:SetScript("OnLeave", GameTooltip_Hide)
-    callBar.grip = scaleGrip(callBar, "callScale", "callPosition", arrangeCall)
+    extra.drop = iconButton(prefix .. "Drop", "SecureActionButtonTemplate", own)
+    extra.drop.home = own
+    SP.WatchClicks(extra.drop)
+    SP.ShiftDrag(extra.drop, own, key)
+    extra.drop:SetScript("OnEnter", tooltip)
+    extra.drop:SetScript("OnLeave", GameTooltip_Hide)
+    own.grip = scaleGrip(own, call.save .. "Scale", key, function() arrangeCall(extra) end)
     local wait = 0
-    callBar:SetScript("OnUpdate", function(_, delta)
-        -- the totem bar paints both while it is shown
-        if bar:IsShown() then return end
+    own:SetScript("OnUpdate", function(_, delta)
+        -- one bar paints them all, the totem bar while it is shown
+        if bar:IsShown() or shownCallBar() ~= own then return end
         paintBeats()
         wait = wait + delta
         if wait < .2 then return end
         wait = 0
         SP.RefreshCompact()
     end)
+end
+
+-- A call as a button in the totem bar; a right click opens the page to choose its totems.
+local function createCallButton(extra)
+    local button = iconButton("ShamanPilotBarCall" .. extra.page, "SecureActionButtonTemplate")
+    SP.WatchClicks(button)
+    SP.ShiftDrag(button, bar, "compactPosition")
+    button:SetAttribute("type2", "pilot")
+    button:HookScript("OnClick", function(_, mouse, down)
+        if not down and mouse == "RightButton" and not IsShiftKeyDown() then SP.OpenTotems(extra.call.set) end
+    end)
+    button:SetScript("OnEnter", tooltip)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    extra.button = button
 end
 
 function SP.CreateCompactBar()
@@ -788,22 +861,26 @@ function SP.CreateCompactBar()
     all.title = L("Drop all")
     all:SetScript("OnEnter", tooltip)
     all:SetScript("OnLeave", GameTooltip_Hide)
-    -- Call of the Ancestors as a second button; a right click opens the page to choose its totems
-    second = iconButton("ShamanPilotBarCall2", "SecureActionButtonTemplate")
-    SP.WatchClicks(second)
-    SP.ShiftDrag(second, bar, "compactPosition")
-    second:SetAttribute("type2", "pilot")
-    second:HookScript("OnClick", function(_, mouse, down)
-        if not down and mouse == "RightButton" and not IsShiftKeyDown() then SP.OpenTotems(SP.CALL_SET) end
-    end)
-    second:SetScript("OnEnter", tooltip)
-    second:SetScript("OnLeave", GameTooltip_Hide)
+    for page, call in ipairs(SP.Calls) do
+        if call.set then
+            local extra = { page = page, call = call, slots = {}, flyouts = {} }
+            createCallButton(extra)
+            createCallBar(extra)
+            extras[#extras + 1] = extra
+        end
+    end
     recall = iconButton("ShamanPilotBarRecall", "SecureActionButtonTemplate")
     SP.ShiftDrag(recall, bar, "compactPosition")
     recall:SetPoint("LEFT", all, "RIGHT", GAP, 0)
     recall.title = L("Recall")
     recall:SetScript("OnEnter", tooltip)
     recall:SetScript("OnLeave", GameTooltip_Hide)
+    move = iconButton("ShamanPilotBarMove", "SecureActionButtonTemplate")
+    SP.WatchClicks(move)
+    SP.ShiftDrag(move, bar, "compactPosition")
+    move.title = L("Totemic Call")
+    move:SetScript("OnEnter", tooltip)
+    move:SetScript("OnLeave", GameTooltip_Hide)
 
     SecureHandlerSetFrameRef(switch, "all1", all)
     if _G.ShamanPilotDropAll then SecureHandlerSetFrameRef(switch, "all2", _G.ShamanPilotDropAll) end
@@ -820,7 +897,6 @@ function SP.CreateCompactBar()
     end
 
     bar.grip = scaleGrip(bar, "compactScale", "compactPosition", arrange)
-    createCallBar()
     bar:SetScript("OnUpdate", function(_, delta)
         paintBeats()
         elapsed = elapsed + delta

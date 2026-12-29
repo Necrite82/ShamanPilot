@@ -139,9 +139,9 @@ local called = -10
 function SP.BillCast(spell)
     spell = Number(spell)
     if not spell then return end
-    if spell == SP.CALL_OF_THE_ELEMENTS or spell == SP.CALL_OF_THE_ANCESTORS then
+    local page = SP.CallBySpell(spell)
+    if page then
         called = SP.Now()
-        local page = spell == SP.CALL_OF_THE_ELEMENTS and 1 or 2
         for _, slot in ipairs(SP.SlotOrder) do
             local id = SP.CalledTotem(slot, page)
             if id then billTotem(slot, SP.TotemBySpell[id], id) end
@@ -219,7 +219,8 @@ local function readMeter(from, kind)
         local id = Number(session.sessionID)
         if id and id > from then
             local mine = Call(C_DamageMeter.GetCombatSessionSourceFromID, id, enum, me)
-            for _, spell in ipairs(type(mine) == "table" and mine.combatSpells or {}) do
+            local list = type(mine) == "table" and SP.Read(mine.combatSpells)
+            for _, spell in ipairs(type(list) == "table" and list or {}) do
                 local amount, spellID = Number(spell.totalAmount), Number(spell.spellID)
                 if amount then
                     found = true
@@ -489,5 +490,9 @@ function SP.CreateBalance()
     -- fights from before ShamanPilot was listening are not its business
     billed = newestSession()
     SP.db.meterLog, SP.db.meterSample, SP.db.meterNames = nil, nil, nil
-    if SP.InCombat() then SP.BalanceStart() end
+    if SP.InCombat() then
+        -- a reload in the middle of a fight: its session is already there
+        billed = math.max(0, billed - 1)
+        SP.BalanceStart()
+    end
 end
