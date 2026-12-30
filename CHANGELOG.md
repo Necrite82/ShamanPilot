@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Behoben: Im Weg zu Tier 0,5 stand bei zwei Quests der falsche NPC für die Abgabe. „Dead Man's Plea“ gibst du bei Ysida Harmon in Stratholme ab, „Mea Culpa, Lord Valthalak“ beim Spirit of Lord Valthalak in der Schwarzfelsspitze.
+- Fundorte auf den Stand von ForeverDB vom 30.12.2026 gebracht.
+
 ## 1.2.0
 
 - Weg zu Tier 0,5 und Tier 1 im Reiter „Ausrüstung“: alle Quests in Reihenfolge mit Questgeber auf der Karte, benötigte Gegenstände mit deinem Bestand, Berufe und Rezepte, Fundorte und Goldkosten. Die Materialliste fasst zusammen, was noch fehlt. Bei Tier 1 stehen für jedes Teil der Raidboss, die Dungeonquest und die herstellbare Alternative.
