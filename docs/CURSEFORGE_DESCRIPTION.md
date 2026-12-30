@@ -2,13 +2,13 @@
 
 **Everything a shaman needs in WoW Forever – your totems, imbues and gear, in one place.** ShamanPilot keeps every totem's time in view, switches whole totem sets with one click, warns you in time and shows the best gear for your talent tree.
 
-🇩🇪 Deutsche Beschreibung weiter unten · 💬 [Discord](https://discord.gg/DpsBkHtQS) · 📦 [GitHub](https://github.com/Necrite82/ShamanPilot)
+🇩🇪 Deutsche Beschreibung weiter unten · 💬 [Discord](https://discord.gg/39QMDEuZAk) · 📦 [GitHub](https://github.com/Necrite82/ShamanPilot)
 
 ### 🌍 Languages
 English · German · Spanish
 
 ### 💬 Feedback, bugs & ideas
-Our Discord **Pilot Addons** has a bug forum for every addon – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/ShamanPilot/issues).
+Our Discord **Pilot Addons** has a help and bug forum, just pick the addon's tag – no GitHub account needed. Or open an [issue on GitHub](https://github.com/Necrite82/ShamanPilot/issues).
 
 ## ✨ Features
 
@@ -101,7 +101,7 @@ Spells and talents from the game data, quests and enemy spells from ForeverDB (G
 Deutsch · Englisch · Spanisch
 
 ### 💬 Feedback, Fehler & Ideen
-Auf unserem Discord **Pilot Addons** hat jedes Addon ein eigenes Fehler-Forum – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/ShamanPilot/issues).
+Auf unserem Discord **Pilot Addons** gibt es ein Forum für Hilfe und Fehler, einfach den Tag des Addons wählen – auch ohne GitHub-Konto. Oder als [Issue auf GitHub](https://github.com/Necrite82/ShamanPilot/issues).
 
 ## ✨ Funktionen
 
