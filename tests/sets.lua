@@ -93,6 +93,20 @@ for side, name in pairs({ Alliance = "Deliana", Horde = "Mokvar" }) do
     open("path")
     assert(visible("Questgeber: " .. name .. ". Abgeben bei: Bodley."))
 end
+-- Anthion sends you to Ysida, Bodley to Valthalak's spirit: once accepted, the card leads there
+for quest, names in pairs({ [8945] = { "Anthion Harmon", "Ysida Harmon" }, [8995] = { "Bodley", "Spirit of Lord Valthalak" } }) do
+    faction, log, done = "Alliance", {}, {}
+    for _, step in ipairs(data.steps) do
+        local list = step.quests.A or step.quests
+        if list[1] == quest then break end
+        for _, id in ipairs(list) do done[id] = true end
+    end
+    open("path")
+    assert(visible("Questgeber: " .. names[1] .. ". Abgeben bei: " .. names[2] .. "."), quest)
+    log[quest] = true
+    open("path")
+    assert(visible(names[2] .. " · Instanz") and not visible("Questgeber: " .. names[1] .. ". Abgeben"), quest)
+end
 faction, log, done = "Alliance", {}, {}
 
 -- materials: buy ahead or collect, recipes for what is missing
